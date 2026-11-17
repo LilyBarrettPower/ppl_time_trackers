@@ -101,7 +101,7 @@ src/
 7. ✅ Dashboard & reports (week/month dashboard with chart and budgets, reports by client/job/member, CSV export)
 8. ✅ Team & settings (business settings, team management with roles, permission checks in pages and actions)
 9. ✅ Supabase (schema with row-level security, email + password logins, public sign-up, Supabase repositories). Setup: [supabase-setup.md](supabase-setup.md)
-10. Deploy to Cloudflare
+10. 🔶 Deploy to Cloudflare (OpenNext adapter configured and tested locally in the Workers runtime; first deploy pending). Guide: [cloudflare-deploy.md](cloudflare-deploy.md)
 
 ## Supabase
 

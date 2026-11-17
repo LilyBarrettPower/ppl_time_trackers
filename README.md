@@ -2,7 +2,7 @@
 
 A time tracker for contractor businesses. It manages clients, jobs and rates, records time, and calculates billable amounts (excl. and incl. GST).
 
-**Stack:** Next.js (App Router) · TypeScript · Tailwind CSS · Supabase (Postgres + Auth) · Cloudflare Workers via OpenNext (planned)
+**Stack:** Next.js (App Router) · TypeScript · Tailwind CSS · Supabase (Postgres + Auth) · Cloudflare Workers via OpenNext
 
 See [docs/architecture.md](docs/architecture.md) for the design decisions and the stage plan.
 
@@ -28,4 +28,10 @@ Out of the box the app uses built-in sample data. To use a real database and log
 | `npm run test`       | Run unit tests once (Vitest)                   |
 | `npm run test:watch` | Re-run tests as files change                   |
 | `npm run format`     | Auto-format all files (Prettier)               |
+| `npm run preview`    | Run the Cloudflare Worker build locally        |
+| `npm run deploy`     | Build and deploy to Cloudflare                 |
 | `npm run check`      | Typecheck + lint + test + format check, in one |
+
+## Deploying
+
+See [docs/cloudflare-deploy.md](docs/cloudflare-deploy.md). In short: `npx wrangler login`, `npx wrangler secret put SUPABASE_SECRET_KEY`, then `npm run deploy`.

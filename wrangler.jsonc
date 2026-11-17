@@ -1,0 +1,26 @@
+// Cloudflare Workers settings for the app (used by `npm run preview` and `npm run deploy`).
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "ppl-time-tracker",
+  // The Workers runtime version to behave like. Bump it deliberately, not automatically.
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2026-11-01",
+  // nodejs_compat: Node.js APIs that Next.js needs.
+  // global_fetch_strictly_public: fetch() can't reach Cloudflare-internal addresses.
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS",
+  },
+  "services": [
+    {
+      // Lets the Worker call itself (OpenNext uses this internally).
+      "binding": "WORKER_SELF_REFERENCE",
+      "service": "ppl-time-tracker",
+    },
+  ],
+  // Error logs, viewable in the Cloudflare dashboard (Workers → Logs).
+  "observability": { "enabled": true },
+  // SUPABASE_SECRET_KEY is NOT here: it's an encrypted secret
+  // (`npx wrangler secret put SUPABASE_SECRET_KEY`).
+}

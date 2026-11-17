@@ -16,15 +16,16 @@ Without these steps the app runs on built-in sample data with a "Viewing as" swi
 
 For now that one file is the only migration. If a later change to the app needs a database change, it will come as a new file in the same folder (its name starts with a date, so the files sort in the order they were written). Then run just that new file. Never re-run one you've already run: it would fail, because the tables it creates already exist.
 
-## 3. Copy the keys into `.env.local`
+## 3. Copy the keys into `.env.local` and `.dev.vars`
 
 1. Copy `.env.example` to a new file called `.env.local` in the project folder.
 2. In Supabase, open **Project Settings**:
    - **Data API**: copy the project URL into `NEXT_PUBLIC_SUPABASE_URL`. Use just `https://<your-project>.supabase.co`; remove any `/rest/v1/` from the end (the Supabase library adds that itself).
-   - **API Keys**: copy the _publishable_ key (`sb_publishable_…`) into `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, and a _secret_ key (`sb_secret_…`) into `SUPABASE_SECRET_KEY`.
-3. Restart `npm run dev`.
+   - **API Keys**: copy the _publishable_ key (`sb_publishable_…`) into `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`.
+3. Create a file called `.dev.vars` containing one line, `SUPABASE_SECRET_KEY=sb_secret_…`, using a _secret_ key from **API Keys**. (Not in `.env.local`: see [cloudflare-deploy.md](cloudflare-deploy.md) for why.)
+4. Restart `npm run dev`.
 
-`.env.local` is ignored by git. **Never commit or share the secret key**: it bypasses all security rules. The publishable key is designed to be public.
+`.env.local` and `.dev.vars` are ignored by git. **Never commit or share the secret key**: it bypasses all security rules. The publishable key is designed to be public.
 
 ## 4. Sign up
 
