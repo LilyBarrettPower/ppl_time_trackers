@@ -39,6 +39,9 @@ This builds the app, adapts it for Workers and uploads it. The first deploy prin
 ## Good to know
 
 - **Windows:** OpenNext warns it's "not fully compatible with Windows". The build and a full test run worked on Windows; if a deploy ever fails mysteriously, try it from WSL.
+- **Live address:** https://ppl-time-tracker.powerperformanceltd.workers.dev (a custom domain can be added later under the Worker's Settings → Domains & Routes).
+- **Expected log warning:** "Next.js cannot guarantee that Cache Components will run as expected due to the current runtime's implementation of `setTimeout()`". Next can't apply a timing tweak on Workers; everything was tested and works. Revisit if pages ever hang.
+- **Local preview errors** "Unable to enqueue" happen only with `npm run preview` opened as `127.0.0.1` (a Wrangler bug); open it as http://localhost:8787. They don't occur on Cloudflare.
 - **Logs:** Cloudflare dashboard → Workers & Pages → `ppl-time-tracker` → Logs.
 - **Rolling back:** dashboard → the Worker → Deployments lets you return to an earlier version.
 - **Moving to another Supabase project:** update `.env.local` and the secret, then deploy again.
