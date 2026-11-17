@@ -2,6 +2,7 @@ import "server-only";
 import { createServerClient } from "@supabase/ssr";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
+import { connection } from "next/server";
 import { cache } from "react";
 import { supabaseSettings } from "./config";
 
@@ -15,6 +16,10 @@ export const createSupabaseServerClient = cache(
   async (): Promise<SupabaseClient> => {
     const settings = supabaseSettings();
     if (!settings) throw new Error("Supabase is not configured");
+    // Supabase checks the clock to see if the login has expired. Next.js
+    // won't put a clock reading into a prerendered page (it would go
+    // stale), so wait for a real request first.
+    await connection();
     const cookieStore = await cookies();
 
     return createServerClient(settings.url, settings.publishableKey, {

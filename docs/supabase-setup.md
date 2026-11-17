@@ -14,13 +14,13 @@ Without these steps the app runs on built-in sample data with a "Viewing as" swi
 2. Paste the whole of [`supabase/migrations/20261117000000_initial_schema.sql`](../supabase/migrations/20261117000000_initial_schema.sql) and click **Run**. It should say "Success. No rows returned".
 3. Check **Table Editor**: you should see `organisations`, `members`, `clients`, `jobs`, `time_entries` and `running_timers`, each marked as having RLS enabled.
 
-Run each migration file once, in name order. Future stages may add more files.
+For now that one file is the only migration. If a later change to the app needs a database change, it will come as a new file in the same folder (its name starts with a date, so the files sort in the order they were written). Then run just that new file. Never re-run one you've already run: it would fail, because the tables it creates already exist.
 
 ## 3. Copy the keys into `.env.local`
 
 1. Copy `.env.example` to a new file called `.env.local` in the project folder.
 2. In Supabase, open **Project Settings**:
-   - **Data API**: copy the project URL into `NEXT_PUBLIC_SUPABASE_URL`.
+   - **Data API**: copy the project URL into `NEXT_PUBLIC_SUPABASE_URL`. Use just `https://<your-project>.supabase.co`; remove any `/rest/v1/` from the end (the Supabase library adds that itself).
    - **API Keys**: copy the _publishable_ key (`sb_publishable_…`) into `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, and a _secret_ key (`sb_secret_…`) into `SUPABASE_SECRET_KEY`.
 3. Restart `npm run dev`.
 

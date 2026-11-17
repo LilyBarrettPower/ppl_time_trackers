@@ -100,7 +100,7 @@ src/
 6. ✅ Time tracking (time log with filters, manual entry with live preview, server-side timer, edit/delete)
 7. ✅ Dashboard & reports (week/month dashboard with chart and budgets, reports by client/job/member, CSV export)
 8. ✅ Team & settings (business settings, team management with roles, permission checks in pages and actions)
-9. 🔶 Supabase, built; live check against a real project pending (schema with row-level security, email + password logins, public sign-up, Supabase repositories). Setup: [supabase-setup.md](supabase-setup.md)
+9. ✅ Supabase (schema with row-level security, email + password logins, public sign-up, Supabase repositories). Setup: [supabase-setup.md](supabase-setup.md)
 10. Deploy to Cloudflare
 
 ## Supabase
