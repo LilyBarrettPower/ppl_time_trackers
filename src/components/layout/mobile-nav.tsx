@@ -10,8 +10,11 @@ import { isActive, NAV_ITEMS } from "./nav-items";
  * apps. Hidden on large screens, where the sidebar takes over.
  */
 export function MobileNav() {
-  const pathname = usePathname();
+  return <MobileNavView pathname={usePathname()} />;
+}
 
+/** pathname = null renders without a highlight (the Suspense fallback). */
+export function MobileNavView({ pathname }: { pathname: string | null }) {
   return (
     <nav
       aria-label="Main"
@@ -24,7 +27,7 @@ export function MobileNav() {
       <ul className="mx-auto grid max-w-lg grid-cols-5">
         {NAV_ITEMS.filter((item) => item.mobile).map(
           ({ href, label, icon: Icon }) => {
-            const active = isActive(href, pathname);
+            const active = pathname !== null && isActive(href, pathname);
             return (
               <li key={href}>
                 <Link

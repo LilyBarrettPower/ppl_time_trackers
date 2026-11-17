@@ -7,13 +7,21 @@ import { usePathname } from "next/navigation";
 import { cn } from "@/lib/cn";
 import { isActive, NAV_ITEMS } from "./nav-items";
 
+/** Reads the current URL and highlights the matching link. */
 export function SidebarNav() {
-  const pathname = usePathname();
+  return <SidebarNavView pathname={usePathname()} />;
+}
 
+/**
+ * The links themselves. With pathname = null nothing is highlighted:
+ * that version is the <Suspense> fallback on pages whose URL isn't known
+ * at build time (e.g. /clients/[clientId]).
+ */
+export function SidebarNavView({ pathname }: { pathname: string | null }) {
   return (
     <nav aria-label="Main" className="flex flex-col gap-1">
       {NAV_ITEMS.map(({ href, label, icon: Icon }) => {
-        const active = isActive(href, pathname);
+        const active = pathname !== null && isActive(href, pathname);
         return (
           <Link
             key={href}

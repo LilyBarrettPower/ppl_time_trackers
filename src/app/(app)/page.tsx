@@ -1,5 +1,4 @@
 import { Briefcase, Clock, DollarSign, Receipt } from "lucide-react";
-import { Suspense } from "react";
 import { BillingTypeBadge } from "@/components/jobs/billing-type-badge";
 import { Avatar } from "@/components/layout/avatar";
 import { PageHeader } from "@/components/layout/page-header";
@@ -7,27 +6,37 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { GstTotalsTable } from "@/components/ui/gst-totals";
 import { StatCard } from "@/components/ui/stat-card";
-import { sampleStore } from "@/lib/data/sample/store";
-import { calculateEntryAmount, summariseJob } from "@/lib/domain/billing";
-import { calculateTotals, gstApplies, sumTotals } from "@/lib/domain/gst";
+import { repo } from "@/lib/data";
+import { calculateEntryAmount } from "@/lib/domain/billing";
+import { sumTotals } from "@/lib/domain/gst";
+import { summariseClient } from "@/lib/domain/reporting";
 import { formatDate, formatDuration, formatMoney } from "@/lib/format";
 import { getCurrentMember } from "@/lib/session/current-member";
 
 export const metadata = { title: "Dashboard" };
 
-/** Personal greeting. Reads the "Viewing as" cookie, so it streams in. */
-async function Greeting() {
-  const member = await getCurrentMember();
-  const firstName = member.name.split(" ")[0];
-  return <>Kia ora, {firstName}. Here&apos;s where things stand.</>;
-}
-
 /**
- * PLACEHOLDER dashboard: all-time figures straight from the sample data.
+ * PLACEHOLDER dashboard: all-time figures from the sample data.
  * Stage 7 replaces this with date ranges and proper reports.
+ *
+ * Note: totals are summed across clients assuming one currency (NZD).
+ * Stage 7 will group by currency when clients bill in different ones.
  */
-export default function DashboardPage() {
-  const { organisation, clients, jobs, timeEntries, members } = sampleStore;
+export default async function DashboardPage() {
+  const member = await getCurrentMember();
+  const orgId = member.organisationId;
+
+  const [organisation, clients, jobs, timeEntries, members] = await Promise.all(
+    [
+      repo.organisations.get(orgId),
+      // "all": archived clients' past work still counts towards totals.
+      repo.clients.list(orgId, { status: "all" }),
+      repo.jobs.list(orgId),
+      repo.timeEntries.list(orgId),
+      repo.members.list(orgId),
+    ],
+  );
+  if (!organisation) throw new Error("Organisation not found");
 
   // Lookup maps, so we don't search arrays inside loops.
   const jobById = new Map(jobs.map((j) => [j.id, j]));
@@ -35,22 +44,12 @@ export default function DashboardPage() {
   const memberById = new Map(members.map((m) => [m.id, m]));
 
   // ─── Totals per client (each with its own GST treatment) ───
-  const clientTotals = clients.map((client) => {
-    const subtotal = jobs
-      .filter((j) => j.clientId === client.id)
-      .reduce((sum, job) => {
-        const entries = timeEntries.filter((e) => e.jobId === job.id);
-        return sum + summariseJob(job, entries).amountCents;
-      }, 0);
-    return {
-      client,
-      totals: calculateTotals(subtotal, {
-        applies: gstApplies(organisation, client),
-        rateBps: organisation.gstRateBps,
-      }),
-    };
-  });
+  const clientTotals = clients.map((client) => ({
+    client,
+    totals: summariseClient(organisation, client, jobs, timeEntries).totals,
+  }));
   const overall = sumTotals(clientTotals.map((c) => c.totals));
+  const firstName = member.name.split(" ")[0];
 
   // ─── Time ───
   const totalMinutes = timeEntries.reduce((s, e) => s + e.durationMinutes, 0);
@@ -59,19 +58,15 @@ export default function DashboardPage() {
     .reduce((s, e) => s + e.durationMinutes, 0);
 
   const activeJobs = jobs.filter((j) => j.status === "active");
-  const recentEntries = [...timeEntries]
-    .sort((a, b) => b.date.localeCompare(a.date))
-    .slice(0, 6);
+  // The repository already returns entries newest first.
+  const recentEntries = timeEntries.slice(0, 6);
+  const activeClientCount = clients.filter((c) => !c.archived).length;
 
   return (
     <>
       <PageHeader
         title="Dashboard"
-        description={
-          <Suspense fallback="Overview of all jobs.">
-            <Greeting />
-          </Suspense>
-        }
+        description={`Kia ora, ${firstName}. Here's where things stand.`}
         actions={<Badge tone="warning">Sample data · all time</Badge>}
       />
 
@@ -97,7 +92,7 @@ export default function DashboardPage() {
         <StatCard
           label="Active jobs"
           value={activeJobs.length}
-          detail={`${clients.length} clients`}
+          detail={`${activeClientCount} active clients`}
           icon={<Briefcase />}
         />
       </div>

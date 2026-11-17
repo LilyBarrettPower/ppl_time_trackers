@@ -30,6 +30,62 @@ export function Textarea({ className, ...props }: ComponentProps<"textarea">) {
   );
 }
 
+/**
+ * Dollar amount input. A text field (not type="number", which mangles
+ * values like "85.50" and adds spinner arrows) with inputMode="decimal"
+ * so phones still show a numeric keypad.
+ */
+export function MoneyInput({
+  className,
+  ...props
+}: Omit<ComponentProps<"input">, "type">) {
+  return (
+    <div className="relative">
+      <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-sm text-muted">
+        $
+      </span>
+      <Input
+        type="text"
+        inputMode="decimal"
+        autoComplete="off"
+        className={cn("pl-7 tabular-nums", className)}
+        {...props}
+      />
+    </div>
+  );
+}
+
+/** A checkbox with its label (and optional description) beside it. */
+export function Checkbox({
+  label,
+  description,
+  className,
+  id,
+  ...props
+}: Omit<ComponentProps<"input">, "type"> & {
+  label: ReactNode;
+  description?: ReactNode;
+}) {
+  const generatedId = useId();
+  const inputId = id ?? generatedId;
+  return (
+    <div className={cn("flex gap-3", className)}>
+      <input
+        type="checkbox"
+        id={inputId}
+        className="mt-0.5 size-4 shrink-0 accent-accent"
+        {...props}
+      />
+      <div>
+        <label htmlFor={inputId} className="text-sm font-medium">
+          {label}
+        </label>
+        {description && <p className="text-sm text-muted">{description}</p>}
+      </div>
+    </div>
+  );
+}
+
 export function Select({ className, ...props }: ComponentProps<"select">) {
   return (
     <select className={cn(controlStyles, "h-10 pr-8", className)} {...props} />

@@ -1,0 +1,140 @@
+/**
+ * In-memory implementation of the repositories, over the sample dataset.
+ *
+ * It deliberately behaves like a real database would:
+ *  - everything is async
+ *  - every query is scoped to an organisation
+ *  - results are COPIES, so changing a returned object can't silently
+ *    change the stored data (a database never hands you its internals)
+ */
+import type { Client, ClientId, OrganisationId } from "@/types/domain";
+import type { ClientInput, Repositories } from "../repositories";
+import type { SampleDataset } from "./seed";
+
+export interface SampleRepositoryOptions {
+  /**
+   * Runs before every read. The app passes Next.js's connection() here so
+   * reads happen at request time, like a real database query. Tests pass
+   * nothing, so this file has no dependency on Next.js at all.
+   */
+  beforeRead?: () => Promise<void>;
+  /** Injectable for predictable tests. */
+  now?: () => Date;
+  newId?: () => string;
+}
+
+const copy = <T>(value: T): T => structuredClone(value);
+
+export function createSampleRepositories(
+  store: SampleDataset,
+  {
+    beforeRead = async () => {},
+    now = () => new Date(),
+    newId = () => crypto.randomUUID(),
+  }: SampleRepositoryOptions = {},
+): Repositories {
+  const inOrg =
+    (orgId: OrganisationId) => (x: { organisationId: OrganisationId }) =>
+      x.organisationId === orgId;
+
+  const findClient = (orgId: OrganisationId, id: ClientId) =>
+    store.clients.find((c) => c.id === id && c.organisationId === orgId);
+
+  return {
+    organisations: {
+      async get(orgId) {
+        await beforeRead();
+        return store.organisation.id === orgId
+          ? copy(store.organisation)
+          : null;
+      },
+    },
+
+    members: {
+      async list(orgId) {
+        await beforeRead();
+        return copy(store.members.filter(inOrg(orgId)));
+      },
+    },
+
+    clients: {
+      async list(orgId, { status = "active" } = {}) {
+        await beforeRead();
+        return copy(
+          store.clients
+            .filter(inOrg(orgId))
+            .filter(
+              (c) =>
+                status === "all" ||
+                (status === "archived" ? c.archived : !c.archived),
+            )
+            .sort((a, b) => a.name.localeCompare(b.name)),
+        );
+      },
+
+      async get(orgId, id) {
+        await beforeRead();
+        const client = findClient(orgId, id);
+        return client ? copy(client) : null;
+      },
+
+      async create(orgId, input: ClientInput) {
+        const timestamp = now().toISOString();
+        const client: Client = {
+          ...input,
+          id: newId() as ClientId,
+          organisationId: orgId,
+          archived: false,
+          createdAt: timestamp,
+          updatedAt: timestamp,
+        };
+        store.clients.push(client);
+        return copy(client);
+      },
+
+      async update(orgId, id, input) {
+        const client = findClient(orgId, id);
+        if (!client) return null;
+        Object.assign(client, input, { updatedAt: now().toISOString() });
+        return copy(client);
+      },
+
+      async setArchived(orgId, id, archived) {
+        const client = findClient(orgId, id);
+        if (!client) return null;
+        client.archived = archived;
+        client.updatedAt = now().toISOString();
+        return copy(client);
+      },
+    },
+
+    jobs: {
+      async list(orgId, { clientId } = {}) {
+        await beforeRead();
+        return copy(
+          store.jobs
+            .filter(inOrg(orgId))
+            .filter((j) => !clientId || j.clientId === clientId),
+        );
+      },
+    },
+
+    timeEntries: {
+      async list(orgId, { jobIds } = {}) {
+        await beforeRead();
+        const wanted = jobIds ? new Set(jobIds) : null;
+        return copy(
+          store.timeEntries
+            .filter(inOrg(orgId))
+            .filter((e) => !wanted || wanted.has(e.jobId))
+            // Newest first, the order people usually want to see.
+            .sort(
+              (a, b) =>
+                b.date.localeCompare(a.date) ||
+                b.createdAt.localeCompare(a.createdAt),
+            ),
+        );
+      },
+    },
+  };
+}

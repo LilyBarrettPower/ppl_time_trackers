@@ -55,11 +55,13 @@ src/
 └── types/          Shared TypeScript types
 ```
 
-**Repository pattern:** pages and Server Actions call repository interfaces (e.g. `clientRepo.list()`), never the data source directly. Moving from sample data to Supabase means adding a new implementation and changing one line in `lib/data/index.ts`.
+**Repository pattern:** pages and Server Actions call `repo` from `lib/data` (e.g. `repo.clients.list(orgId)`), never the data source directly. Every method takes an `organisationId`. Interfaces live in `lib/data/repositories.ts`. Moving from sample data to Supabase means adding a new implementation and changing one line in `lib/data/index.ts`.
 
-**Data flow:** Server Components read data, Server Actions (validated with Zod) change it, and Client Components are used only for interactivity (such as the timer).
+**Data flow:** Server Components read data, Server Actions change it, and Client Components are used only for interactivity (forms, the timer). Each Server Action: (1) identifies the caller with `getCurrentMember()`, (2) validates input with Zod, (3) scopes the change to the caller's organisation, then (4) returns field errors (`FormState`) or redirects. Forms use React's `useActionState`.
 
-**Next.js 16 note:** `cacheComponents` is enabled. Pages are pre-rendered where possible, and per-request data must sit inside `<Suspense>` or be cached with `"use cache"`. The docs are in `node_modules/next/dist/docs/`.
+**Freshness, not caching:** data is read fresh on every request (the repository's reads call `connection()`). We deliberately don't use `"use cache"` for business data: on Cloudflare each isolate would hold its own cache, so teammates could see stale numbers. We can revisit this for specific slow queries later.
+
+**Next.js 16 note:** `cacheComponents` is enabled. Pages are pre-rendered where possible, and request-time data must sit inside `<Suspense>`. **Rule: every page that reads data gets a `loading.tsx` in its own folder** (re-exporting `PageSkeleton`). The dev server reports any route that breaks this. Components using `usePathname()` in the shared layout are also wrapped in `<Suspense>`. Pages that stream can't change their HTTP status, so `notFound()` shows the not-found UI with status 200, which is fine for a private app. The docs are in `node_modules/next/dist/docs/`.
 
 **Current user:** `getCurrentMember()` in `lib/session/` is the only way code asks "who is using the app?" For now it reads the `viewing_as` cookie set by the member switcher. In Stage 9 it will read the Supabase session instead, and nothing that calls it changes.
 
@@ -70,7 +72,7 @@ src/
 1. ✅ Project setup
 2. ✅ Types, Zod schemas, sample data, billing + GST functions with tests
 3. ✅ App shell, UI components, "Viewing as" member switcher
-4. Clients
+4. ✅ Clients (repository layer, list/view/create/edit/archive)
 5. Jobs (billing types, rates)
 6. Time tracking (manual entry + timer)
 7. Dashboard & reports

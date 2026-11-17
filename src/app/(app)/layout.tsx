@@ -1,5 +1,6 @@
 import { MobileHeader } from "@/components/layout/mobile-header";
-import { MobileNav } from "@/components/layout/mobile-nav";
+import { Suspense } from "react";
+import { MobileNav, MobileNavView } from "@/components/layout/mobile-nav";
 import { Sidebar } from "@/components/layout/sidebar";
 
 /**
@@ -22,7 +23,9 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
           {children}
         </main>
       </div>
-      <MobileNav />
+      <Suspense fallback={<MobileNavView pathname={null} />}>
+        <MobileNav />
+      </Suspense>
     </div>
   );
 }
