@@ -1,0 +1,67 @@
+import { describe, expect, it } from "vitest";
+import {
+  formatDate,
+  formatDays,
+  formatDuration,
+  formatHours,
+  formatMoney,
+  formatRate,
+} from "./format";
+
+describe("formatMoney", () => {
+  it("formats NZD cents as dollars", () => {
+    expect(formatMoney(8550)).toBe("$85.50");
+    expect(formatMoney(1_200_000)).toBe("$12,000.00");
+    expect(formatMoney(0)).toBe("$0.00");
+  });
+
+  it("marks other currencies so they aren't mistaken for NZD", () => {
+    expect(formatMoney(8550, "USD")).toBe("US$85.50");
+  });
+});
+
+describe("formatRate", () => {
+  it("adds the right suffix for each billing type", () => {
+    expect(formatRate(14000, "hourly")).toBe("$140.00/hr");
+    expect(formatRate(85000, "day")).toBe("$850.00/day");
+    expect(formatRate(1_200_000, "fixed")).toBe("$12,000.00 fixed");
+  });
+});
+
+describe("formatDuration", () => {
+  it.each([
+    [0, "0m"],
+    [45, "45m"],
+    [60, "1h"],
+    [135, "2h 15m"],
+    [600, "10h"],
+  ])("%i minutes → %j", (minutes, expected) => {
+    expect(formatDuration(minutes)).toBe(expected);
+  });
+});
+
+describe("formatHours", () => {
+  it("shows decimal hours with up to 2 decimal places", () => {
+    expect(formatHours(135)).toBe("2.25");
+    expect(formatHours(120)).toBe("2");
+    expect(formatHours(10)).toBe("0.17");
+  });
+});
+
+describe("formatDays", () => {
+  it("pluralises correctly", () => {
+    expect(formatDays(1)).toBe("1 day");
+    expect(formatDays(0.75)).toBe("0.75 days");
+    expect(formatDays(2)).toBe("2 days");
+  });
+});
+
+describe("formatDate", () => {
+  it("shows the same calendar day regardless of the machine's timezone", () => {
+    const formatted = formatDate("2026-11-17");
+    expect(formatted).toMatch(/Tue/);
+    expect(formatted).toMatch(/17/);
+    expect(formatted).toMatch(/Nov/);
+    expect(formatted).toMatch(/2026/);
+  });
+});

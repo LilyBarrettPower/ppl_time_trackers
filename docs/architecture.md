@@ -64,7 +64,7 @@ src/
 ## Stages
 
 1. ✅ Project setup
-2. Types, Zod schemas, sample data, billing + GST functions with tests
+2. ✅ Types, Zod schemas, sample data, billing + GST functions with tests
 3. App shell, UI components, "Viewing as" member switcher
 4. Clients
 5. Jobs (billing types, rates)
