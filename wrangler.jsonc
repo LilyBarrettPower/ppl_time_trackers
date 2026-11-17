@@ -19,8 +19,13 @@
       "service": "ppl-time-tracker",
     },
   ],
+  // Public settings (safe to commit). Read at request time, not baked in at build.
+  "vars": {
+    // Cloudflare Turnstile widget for the sign-up page (public site key).
+    "TURNSTILE_SITE_KEY": "0x4AAAAAAGF9afBP_PWJ9Shd",
+  },
   // Error logs, viewable in the Cloudflare dashboard (Workers → Logs).
   "observability": { "enabled": true },
-  // SUPABASE_SECRET_KEY is NOT here: it's an encrypted secret
-  // (`npx wrangler secret put SUPABASE_SECRET_KEY`).
+  // SUPABASE_SECRET_KEY and TURNSTILE_SECRET_KEY are NOT here: they're
+  // encrypted secrets (`npx wrangler secret put <NAME>`).
 }

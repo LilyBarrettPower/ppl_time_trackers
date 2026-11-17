@@ -7,6 +7,7 @@
  * response, so the browser never handles tokens itself.
  */
 import { revalidatePath } from "next/cache";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { safeReturnPath } from "@/lib/safe-path";
 import { isSupabaseMode } from "@/lib/supabase/config";
@@ -23,12 +24,13 @@ import {
   type FormState,
 } from "@/lib/validation/form-state";
 import { createLogin, deleteLogin } from "./accounts";
+import { verifyTurnstile } from "./turnstile";
 
 const SAMPLE_MODE = "Logins are off: the app is using sample data.";
 
 /** Never send passwords back to the browser, even to refill a form. */
 const withoutPasswords = (values: Record<string, string>) =>
-  omitFields(values, "password", "confirm");
+  omitFields(values, "password", "confirm", "turnstileToken");
 
 export async function signIn(
   _previous: FormState,
@@ -73,6 +75,12 @@ export async function signUp(
     return { errors: fieldErrors(parsed.error), values: safeValues };
   }
   const { businessName, name, email, password } = parsed.data;
+
+  // 0. Are they human? (Cloudflare Turnstile.) Checked before anything is
+  // created, so bots can't fill the database with accounts.
+  const ip = (await headers()).get("cf-connecting-ip");
+  const human = await verifyTurnstile(formData.get("turnstileToken"), ip);
+  if (!human.ok) return { message: human.message, values: safeValues };
 
   // 1. Create the login.
   const login = await createLogin(email, password);

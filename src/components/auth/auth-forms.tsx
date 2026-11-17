@@ -6,6 +6,8 @@ import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/form";
 import { FormAlert } from "@/components/ui/form-alert";
 import { signIn, signUp } from "@/lib/auth/actions";
+import { TURNSTILE_ACTION } from "@/lib/auth/turnstile";
+import { TurnstileWidget } from "./turnstile-widget";
 
 export function LoginForm({ next }: { next?: string }) {
   const [state, formAction, isPending] = useActionState(signIn, {});
@@ -53,7 +55,12 @@ export function LoginForm({ next }: { next?: string }) {
   );
 }
 
-export function SignupForm() {
+export function SignupForm({
+  turnstileSiteKey,
+}: {
+  /** Cloudflare Turnstile site key; null when the check is switched off. */
+  turnstileSiteKey: string | null;
+}) {
   const [state, formAction, isPending] = useActionState(signUp, {});
   const error = (name: string) => state.errors?.[name];
   const value = (name: string) => state.values?.[name] ?? "";
@@ -111,6 +118,13 @@ export function SignupForm() {
           />
         )}
       </Field>
+      {turnstileSiteKey && (
+        <TurnstileWidget
+          siteKey={turnstileSiteKey}
+          action={TURNSTILE_ACTION}
+          resetSignal={state}
+        />
+      )}
       <Button type="submit" disabled={isPending} className="w-full">
         {isPending ? "Creating your account…" : "Create account"}
       </Button>

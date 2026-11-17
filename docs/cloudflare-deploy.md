@@ -36,6 +36,20 @@ This builds the app, adapts it for Workers and uploads it. The first deploy prin
 
 **Why the secret isn't in `.env.local`:** OpenNext copies everything in `.env*` files into the deployed code, so a secret there would sit in plain text inside the Worker. `.dev.vars` isn't copied; `next.config.ts` loads it for local development.
 
+## Bot protection (Turnstile)
+
+The sign-up page uses [Cloudflare Turnstile](https://developers.cloudflare.com/turnstile/), a free "are you human?" check that usually just shows a tick. The browser widget gives the form a one-time token, and the sign-up action asks Cloudflare to confirm it **before** creating anything. A submit without a valid token is refused.
+
+| Setting                | Local (`.dev.vars`)                            | Cloudflare                               |
+| ---------------------- | ---------------------------------------------- | ---------------------------------------- |
+| `TURNSTILE_SITE_KEY`   | Test key `1x00000000000000000000AA`            | `vars` in `wrangler.jsonc` (public)      |
+| `TURNSTILE_SECRET_KEY` | Test key `1x0000000000000000000000000000000AA` | Encrypted secret (`wrangler secret put`) |
+
+The local test keys always pass without a challenge, so you (and automated tests) can sign up locally. Cloudflare also has keys that always fail, useful for testing the refusal: secret `2x0000000000000000000000000000000AA`.
+
+- The widget only works on the domains it allows. If you add a custom domain, add it to the widget too: `npx wrangler turnstile widget update 0x4AAAAAAGF9afBP_PWJ9Shd --domain ppl-time-tracker.powerperformanceltd.workers.dev --domain your.domain`.
+- Automated browsers are (correctly) refused on the live site, so automated sign-up tests run locally with the test keys.
+
 ## Good to know
 
 - **Windows:** OpenNext warns it's "not fully compatible with Windows". The build and a full test run worked on Windows; if a deploy ever fails mysteriously, try it from WSL.
