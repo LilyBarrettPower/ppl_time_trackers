@@ -141,3 +141,49 @@ export function timerToEntryTimes(
     durationMinutes,
   };
 }
+
+/** True for a "YYYY-MM-DD" string that is a real calendar date. */
+export function isValidIsoDate(value: unknown): value is ISODate {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    return false;
+  }
+  const [y, m, d] = value.split("-").map(Number);
+  const date = new Date(Date.UTC(y, m - 1, d));
+  return (
+    date.getUTCFullYear() === y &&
+    date.getUTCMonth() === m - 1 &&
+    date.getUTCDate() === d
+  );
+}
+
+export interface ResolvedRange {
+  preset: DateRangePreset | "custom";
+  /** Null means unbounded (all time). */
+  from: ISODate | null;
+  to: ISODate | null;
+}
+
+/**
+ * Turn untrusted URL parameters into a date range.
+ *
+ * Valid ?from=…&to=… wins (swapped if back to front); otherwise a known
+ * ?range=… preset; otherwise the fallback preset.
+ */
+export function resolveDateRange(
+  params: { range?: unknown; from?: unknown; to?: unknown },
+  today: ISODate,
+  fallback: DateRangePreset,
+): ResolvedRange {
+  if (isValidIsoDate(params.from) && isValidIsoDate(params.to)) {
+    const [from, to] =
+      params.from <= params.to
+        ? [params.from, params.to]
+        : [params.to, params.from];
+    return { preset: "custom", from, to };
+  }
+  const preset = DATE_RANGES.some((r) => r.value === params.range)
+    ? (params.range as DateRangePreset)
+    : fallback;
+  const range = rangeFor(preset, today);
+  return { preset, from: range?.from ?? null, to: range?.to ?? null };
+}

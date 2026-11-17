@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
   addDays,
   endOfMonth,
+  isValidIsoDate,
   rangeFor,
+  resolveDateRange,
   startOfMonth,
   startOfWeek,
   timerToEntryTimes,
@@ -131,5 +133,77 @@ describe("timerToEntryTimes", () => {
         NZ,
       ),
     ).toBeNull();
+  });
+});
+
+describe("isValidIsoDate", () => {
+  it("accepts real dates only", () => {
+    expect(isValidIsoDate("2026-11-17")).toBe(true);
+    expect(isValidIsoDate("2028-02-29")).toBe(true);
+    expect(isValidIsoDate("2026-02-29")).toBe(false);
+    expect(isValidIsoDate("2026-13-01")).toBe(false);
+    expect(isValidIsoDate("17/11/2026")).toBe(false);
+    expect(isValidIsoDate(undefined)).toBe(false);
+    expect(isValidIsoDate(["2026-11-17"])).toBe(false);
+  });
+});
+
+describe("resolveDateRange", () => {
+  const today = "2026-11-17";
+
+  it("uses valid custom dates", () => {
+    expect(
+      resolveDateRange(
+        { from: "2026-11-02", to: "2026-11-08" },
+        today,
+        "month",
+      ),
+    ).toEqual({
+      preset: "custom",
+      from: "2026-11-02",
+      to: "2026-11-08",
+    });
+  });
+
+  it("swaps custom dates given back to front", () => {
+    expect(
+      resolveDateRange(
+        { from: "2026-11-08", to: "2026-11-02" },
+        today,
+        "month",
+      ),
+    ).toMatchObject({
+      from: "2026-11-02",
+      to: "2026-11-08",
+    });
+  });
+
+  it("ignores invalid custom dates and falls back to the preset", () => {
+    expect(
+      resolveDateRange(
+        { from: "2026-02-30", to: "2026-03-01", range: "week" },
+        today,
+        "month",
+      ),
+    ).toEqual({
+      preset: "week",
+      from: "2026-11-16",
+      to: "2026-11-22",
+    });
+  });
+
+  it("uses the fallback for unknown or missing presets", () => {
+    expect(
+      resolveDateRange({ range: "fortnight" }, today, "month").preset,
+    ).toBe("month");
+    expect(resolveDateRange({}, today, "week").preset).toBe("week");
+  });
+
+  it("returns open dates for all time", () => {
+    expect(resolveDateRange({ range: "all" }, today, "month")).toEqual({
+      preset: "all",
+      from: null,
+      to: null,
+    });
   });
 });

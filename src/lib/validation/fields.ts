@@ -6,6 +6,7 @@
  * (cents, boolean, null for empty).
  */
 import { z } from "zod";
+import { isValidIsoDate } from "@/lib/domain/dates";
 import { parseMoney } from "@/lib/domain/money";
 import { parseTimeOfDay } from "@/lib/domain/time";
 
@@ -78,15 +79,7 @@ export const checkbox = z
 export const isoDate = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}$/, "Enter a date as YYYY-MM-DD")
-  .refine((v) => {
-    const [y, m, d] = v.split("-").map(Number);
-    const date = new Date(Date.UTC(y, m - 1, d));
-    return (
-      date.getUTCFullYear() === y &&
-      date.getUTCMonth() === m - 1 &&
-      date.getUTCDate() === d
-    );
-  }, "That date doesn't exist");
+  .refine(isValidIsoDate, "That date doesn't exist");
 
 /**
  * Optional "HH:MM" time: empty input becomes null. A missing field counts

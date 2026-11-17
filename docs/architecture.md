@@ -42,6 +42,9 @@ Organisation ──< Member
 - **Editing entries never silently re-prices them** (`snapshotForSave`). Keeping the same job keeps the saved rate and billing type. Moving to a different job, or clearing the rate field, works the rate out again.
 - **Timers** are stored on the server (one per member: job, description, start moment). The browser only displays the elapsed time, so a timer survives closing the browser and can be stopped from another device. Starting a new timer saves the running one. Stopping truncates to whole minutes (minimum 1). Timers over 24 hours aren't saved automatically.
 - **Time zones:** "today", date ranges and timer times use the organisation's `timezone`, never the server's (Cloudflare runs in UTC).
+- **Period reports count time-based billing only** (hourly and day-rate entries in the range). A fixed price isn't earned per period, so fixed-price jobs get their own section (price, hours in the period, hours to date, effective rate). Client pages still show all-time totals including fixed prices.
+- **Report GST** is calculated per client, then added up; amounts in different currencies are never combined.
+- **CSV export** has one row per entry, amounts excl. GST plus a "GST applies" column (the accounting system calculates GST on the invoice total). Text that a spreadsheet could run as a formula is prefixed with `'`.
 - **Permissions:** every member sees all of the organisation's data, including amounts. Owners and admins can also manage members and settings.
 
 ## Code organisation
@@ -66,6 +69,10 @@ src/
 
 **Freshness, not caching:** data is read fresh on every request (the repository's reads call `connection()`). We deliberately don't use `"use cache"` for business data: on Cloudflare each isolate would hold its own cache, so teammates could see stale numbers. We can revisit this for specific slow queries later.
 
+**One loader per report:** the reports page and `/reports/export` (a Route Handler) both use `loadReport()`, so a download always matches the page. Note that Next.js bundles pages and route handlers separately, which is why the sample store lives on `globalThis` (otherwise each bundle would get its own copy).
+
+**Charts:** data marks use `--chart-1` (light `#0d9488`, dark `#0f9e8f`), not the button accent. Both were checked with the dataviz palette validator (lightness band, chroma floor, contrast).
+
 **Next.js 16 note:** `cacheComponents` is enabled. Pages are pre-rendered where possible, and request-time data must sit inside `<Suspense>`. **Rule: every page that reads data gets a `loading.tsx` in its own folder** (re-exporting `PageSkeleton`). The dev server reports any route that breaks this. Components using `usePathname()` in the shared layout are also wrapped in `<Suspense>`. Pages that stream can't change their HTTP status, so `notFound()` shows the not-found UI with status 200, which is fine for a private app. The docs are in `node_modules/next/dist/docs/`.
 
 **Current user:** `getCurrentMember()` in `lib/session/` is the only way code asks "who is using the app?" For now it reads the `viewing_as` cookie set by the member switcher. In Stage 9 it will read the Supabase session instead, and nothing that calls it changes.
@@ -80,7 +87,7 @@ src/
 4. ✅ Clients (repository layer, list/view/create/edit/archive)
 5. ✅ Jobs (list with filters, view, create, edit; billing types, rates, budgets)
 6. ✅ Time tracking (time log with filters, manual entry with live preview, server-side timer, edit/delete)
-7. Dashboard & reports
+7. ✅ Dashboard & reports (week/month dashboard with chart and budgets, reports by client/job/member, CSV export)
 8. Team & settings
 9. Supabase (schema, auth, row-level security, swap repository)
 10. Deploy to Cloudflare

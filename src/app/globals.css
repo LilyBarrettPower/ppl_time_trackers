@@ -26,6 +26,10 @@
   --warning-subtle: #fdf3e3;
   --danger: #b91c1c;
   --danger-subtle: #fdecec;
+
+  /* Chart marks. Not the button accent: data marks have their own rules
+     (lightness band, chroma floor), checked with the dataviz validator. */
+  --chart-1: #0d9488;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -47,6 +51,8 @@
     --warning-subtle: #2e2410;
     --danger: #f87171;
     --danger-subtle: #321617;
+
+    --chart-1: #0f9e8f;
   }
 }
 
@@ -67,6 +73,7 @@
   --color-warning-subtle: var(--warning-subtle);
   --color-danger: var(--danger);
   --color-danger-subtle: var(--danger-subtle);
+  --color-chart-1: var(--chart-1);
 
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
