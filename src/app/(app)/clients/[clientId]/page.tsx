@@ -1,5 +1,13 @@
-import { Archive, ArchiveRestore, Briefcase, Pencil } from "lucide-react";
+import {
+  Archive,
+  ArchiveRestore,
+  Briefcase,
+  ChevronRight,
+  Pencil,
+  Plus,
+} from "lucide-react";
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 import { BillingTypeBadge } from "@/components/jobs/billing-type-badge";
@@ -132,38 +140,57 @@ export default async function ClientPage({
             <CardHeader
               title="Jobs"
               description={`${summary.jobCount} total · ${summary.activeJobCount} active`}
+              action={
+                // Archived clients can't take new jobs.
+                !client.archived && (
+                  <ButtonLink
+                    href={`/jobs/new?client=${client.id}`}
+                    variant="secondary"
+                    size="sm"
+                  >
+                    <Plus className="size-4" aria-hidden />
+                    New job
+                  </ButtonLink>
+                )
+              }
             />
             {jobs.length === 0 ? (
               <CardContent className="flex items-center gap-3 text-sm text-muted">
                 <Briefcase className="size-4" aria-hidden />
-                No jobs yet. Creating jobs arrives in Stage 5.
+                No jobs yet.
               </CardContent>
             ) : (
               <ul className="divide-y divide-border">
                 {jobs.map((job) => {
                   const js = summary.jobs.get(job.id)!;
                   return (
-                    <li
-                      key={job.id}
-                      className="flex items-center gap-4 px-4 py-3 sm:px-5"
-                    >
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm font-medium">
-                          {job.name}
-                        </p>
-                        <div className="mt-1 flex flex-wrap gap-1.5">
-                          <BillingTypeBadge type={job.billingType} />
-                          <JobStatusBadge status={job.status} />
+                    <li key={job.id}>
+                      <Link
+                        href={`/jobs/${job.id}`}
+                        className="flex items-center gap-4 px-4 py-3 transition-colors hover:bg-subtle sm:px-5"
+                      >
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-sm font-medium">
+                            {job.name}
+                          </p>
+                          <div className="mt-1 flex flex-wrap gap-1.5">
+                            <BillingTypeBadge type={job.billingType} />
+                            <JobStatusBadge status={job.status} />
+                          </div>
                         </div>
-                      </div>
-                      <div className="shrink-0 text-right">
-                        <p className="text-sm font-medium tabular-nums">
-                          {money(js.amountCents)}
-                        </p>
-                        <p className="text-xs text-muted tabular-nums">
-                          {formatDuration(js.totalMinutes)} logged
-                        </p>
-                      </div>
+                        <div className="shrink-0 text-right">
+                          <p className="text-sm font-medium tabular-nums">
+                            {money(js.amountCents)}
+                          </p>
+                          <p className="text-xs text-muted tabular-nums">
+                            {formatDuration(js.totalMinutes)} logged
+                          </p>
+                        </div>
+                        <ChevronRight
+                          className="size-4 shrink-0 text-muted"
+                          aria-hidden
+                        />
+                      </Link>
                     </li>
                   );
                 })}

@@ -1,16 +1,14 @@
 import { Briefcase, Clock, DollarSign, Receipt } from "lucide-react";
-import { BillingTypeBadge } from "@/components/jobs/billing-type-badge";
-import { Avatar } from "@/components/layout/avatar";
 import { PageHeader } from "@/components/layout/page-header";
+import { TimeEntryRow } from "@/components/time/time-entry-row";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { GstTotalsTable } from "@/components/ui/gst-totals";
 import { StatCard } from "@/components/ui/stat-card";
 import { repo } from "@/lib/data";
-import { calculateEntryAmount } from "@/lib/domain/billing";
 import { sumTotals } from "@/lib/domain/gst";
 import { summariseClient } from "@/lib/domain/reporting";
-import { formatDate, formatDuration, formatMoney } from "@/lib/format";
+import { formatDuration, formatMoney } from "@/lib/format";
 import { getCurrentMember } from "@/lib/session/current-member";
 
 export const metadata = { title: "Dashboard" };
@@ -107,45 +105,14 @@ export default async function DashboardPage() {
             {recentEntries.map((entry) => {
               const job = jobById.get(entry.jobId)!;
               const client = clientById.get(job.clientId)!;
-              const member = memberById.get(entry.memberId)!;
-              const amount = calculateEntryAmount(entry);
               return (
-                <li
+                <TimeEntryRow
                   key={entry.id}
-                  className="flex items-center gap-3 px-4 py-3 sm:px-5"
-                >
-                  <Avatar
-                    name={member.name}
-                    className="hidden sm:inline-flex"
-                  />
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium">
-                      {entry.description}
-                    </p>
-                    <p className="truncate text-sm text-muted">
-                      {job.name} · {client.name}
-                    </p>
-                    <p className="mt-0.5 text-xs text-muted">
-                      {formatDate(entry.date)} · {member.name}
-                    </p>
-                  </div>
-                  <div className="shrink-0 text-right">
-                    <p className="text-sm font-medium tabular-nums">
-                      {formatDuration(entry.durationMinutes)}
-                    </p>
-                    <div className="mt-1">
-                      {!entry.billable ? (
-                        <Badge>Non-billable</Badge>
-                      ) : entry.billingType === "fixed" ? (
-                        <BillingTypeBadge type="fixed" />
-                      ) : (
-                        <span className="text-sm text-muted tabular-nums">
-                          {formatMoney(amount)}
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                </li>
+                  entry={entry}
+                  context={`${job.name} · ${client.name}`}
+                  memberName={memberById.get(entry.memberId)?.name ?? "Unknown"}
+                  currency={client.currency}
+                />
               );
             })}
           </ul>

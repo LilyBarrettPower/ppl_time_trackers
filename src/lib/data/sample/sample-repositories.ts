@@ -7,8 +7,14 @@
  *  - results are COPIES, so changing a returned object can't silently
  *    change the stored data (a database never hands you its internals)
  */
-import type { Client, ClientId, OrganisationId } from "@/types/domain";
-import type { ClientInput, Repositories } from "../repositories";
+import type {
+  Client,
+  ClientId,
+  Job,
+  JobId,
+  OrganisationId,
+} from "@/types/domain";
+import type { ClientInput, JobInput, Repositories } from "../repositories";
 import type { SampleDataset } from "./seed";
 
 export interface SampleRepositoryOptions {
@@ -39,6 +45,9 @@ export function createSampleRepositories(
 
   const findClient = (orgId: OrganisationId, id: ClientId) =>
     store.clients.find((c) => c.id === id && c.organisationId === orgId);
+
+  const findJob = (orgId: OrganisationId, id: JobId) =>
+    store.jobs.find((j) => j.id === id && j.organisationId === orgId);
 
   return {
     organisations: {
@@ -109,13 +118,41 @@ export function createSampleRepositories(
     },
 
     jobs: {
-      async list(orgId, { clientId } = {}) {
+      async list(orgId, { clientId, status } = {}) {
         await beforeRead();
         return copy(
           store.jobs
             .filter(inOrg(orgId))
-            .filter((j) => !clientId || j.clientId === clientId),
+            .filter((j) => !clientId || j.clientId === clientId)
+            .filter((j) => !status || j.status === status)
+            .sort((a, b) => a.name.localeCompare(b.name)),
         );
+      },
+
+      async get(orgId, id) {
+        await beforeRead();
+        const job = findJob(orgId, id);
+        return job ? copy(job) : null;
+      },
+
+      async create(orgId, input: JobInput) {
+        const timestamp = now().toISOString();
+        const job: Job = {
+          ...input,
+          id: newId() as JobId,
+          organisationId: orgId,
+          createdAt: timestamp,
+          updatedAt: timestamp,
+        };
+        store.jobs.push(job);
+        return copy(job);
+      },
+
+      async update(orgId, id, input) {
+        const job = findJob(orgId, id);
+        if (!job) return null;
+        Object.assign(job, input, { updatedAt: now().toISOString() });
+        return copy(job);
       },
     },
 

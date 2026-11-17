@@ -31,6 +31,7 @@ Organisation ──< Member
 - **All prices are entered excl. GST.**
 - **GST** is calculated once, on the subtotal (not per line), at `gstRateBps` (1500 = 15%). It applies only when the organisation is GST registered **and** the client has `gstApplies`. Overseas clients can be zero-rated.
 - Totals display as **Subtotal (excl. GST) · GST · Total (incl. GST)**.
+- **Budgets** apply to hourly and day-rate jobs only (a fixed price is its own budget).
 - **Billing types:**
   - Hourly: hours × hourly rate
   - Day rate: (hours ÷ hoursPerDay) × day rate. Time is always logged in hours, and days are the exact fraction.
@@ -73,7 +74,7 @@ src/
 2. ✅ Types, Zod schemas, sample data, billing + GST functions with tests
 3. ✅ App shell, UI components, "Viewing as" member switcher
 4. ✅ Clients (repository layer, list/view/create/edit/archive)
-5. Jobs (billing types, rates)
+5. ✅ Jobs (list with filters, view, create, edit; billing types, rates, budgets)
 6. Time tracking (manual entry + timer)
 7. Dashboard & reports
 8. Team & settings

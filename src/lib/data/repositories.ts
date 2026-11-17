@@ -14,6 +14,7 @@ import type {
   ClientId,
   Job,
   JobId,
+  JobStatus,
   Member,
   Organisation,
   OrganisationId,
@@ -58,14 +59,37 @@ export interface ClientRepository {
   ): Promise<Client | null>;
 }
 
-// Read-only for now; create/update arrive with their stages (5 and 6).
+/** The fields a person can set on a job. */
+export type JobInput = Pick<
+  Job,
+  | "clientId"
+  | "name"
+  | "description"
+  | "status"
+  | "billingType"
+  | "hourlyRateCents"
+  | "dayRateCents"
+  | "fixedPriceCents"
+  | "budgetCents"
+>;
+
 export interface JobRepository {
+  /** Sorted by name. Optionally filtered by client and/or status. */
   list(
     orgId: OrganisationId,
-    options?: { clientId?: ClientId },
+    options?: { clientId?: ClientId; status?: JobStatus },
   ): Promise<Job[]>;
+  get(orgId: OrganisationId, id: JobId): Promise<Job | null>;
+  create(orgId: OrganisationId, input: JobInput): Promise<Job>;
+  /** Returns null if the job doesn't exist in this organisation. */
+  update(
+    orgId: OrganisationId,
+    id: JobId,
+    input: JobInput,
+  ): Promise<Job | null>;
 }
 
+// Read-only for now; create/update arrive in Stage 6.
 export interface TimeEntryRepository {
   list(
     orgId: OrganisationId,

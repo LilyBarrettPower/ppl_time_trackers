@@ -5,7 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
-import { cn } from "@/lib/cn";
+import { FilterTabs } from "@/components/ui/filter-tabs";
 import { repo } from "@/lib/data";
 import { summariseClient } from "@/lib/domain/reporting";
 import { formatMoney, formatRate } from "@/lib/format";
@@ -57,23 +57,19 @@ export default async function ClientsPage({
         }
       />
 
-      <nav aria-label="Filter clients" className="mb-4 flex gap-1">
-        {(["active", "archived"] as const).map((tab) => (
-          <Link
-            key={tab}
-            href={tab === "active" ? "/clients" : "/clients?show=archived"}
-            aria-current={status === tab ? "page" : undefined}
-            className={cn(
-              "rounded-lg px-3 py-1.5 text-sm font-medium capitalize",
-              status === tab
-                ? "bg-surface text-foreground shadow-sm ring-1 ring-border"
-                : "text-muted hover:text-foreground",
-            )}
-          >
-            {tab}
-          </Link>
-        ))}
-      </nav>
+      <div className="mb-4">
+        <FilterTabs
+          label="Filter clients"
+          tabs={[
+            { href: "/clients", label: "Active", active: status === "active" },
+            {
+              href: "/clients?show=archived",
+              label: "Archived",
+              active: status === "archived",
+            },
+          ]}
+        />
+      </div>
 
       {clients.length === 0 ? (
         status === "active" ? (

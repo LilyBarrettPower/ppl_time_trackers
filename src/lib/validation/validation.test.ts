@@ -95,6 +95,26 @@ describe("jobSchema", () => {
     expect(job.dayRateCents).toBeNull();
   });
 
+  it("clears the budget for fixed-price jobs", () => {
+    const job = jobSchema.parse({
+      ...base,
+      billingType: "fixed",
+      fixedPriceCents: "12000",
+      budgetCents: "5000",
+    });
+    expect(job.fixedPriceCents).toBe(1_200_000);
+    expect(job.budgetCents).toBeNull();
+  });
+
+  it("keeps the budget for hourly jobs", () => {
+    const job = jobSchema.parse({
+      ...base,
+      billingType: "hourly",
+      budgetCents: "5000",
+    });
+    expect(job.budgetCents).toBe(500_000);
+  });
+
   it("rejects an unknown billing type", () => {
     const result = jobSchema.safeParse({ ...base, billingType: "weekly" });
     expect(errorFor(result, "billingType")).toBe("Choose a billing type");

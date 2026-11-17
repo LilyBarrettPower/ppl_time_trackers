@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import type { ClientId, OrganisationId } from "@/types/domain";
-import type { ClientInput, Repositories } from "../repositories";
+import type { ClientId, JobId, OrganisationId } from "@/types/domain";
+import type { ClientInput, JobInput, Repositories } from "../repositories";
 import { createSampleRepositories } from "./sample-repositories";
 import { createSampleData } from "./seed";
 
@@ -147,5 +147,57 @@ describe("beforeRead hook", () => {
     await r.clients.get(ORG, HARBOUR);
     await r.clients.create(ORG, input);
     expect(reads).toBe(2);
+  });
+});
+
+describe("jobs", () => {
+  const jobInput: JobInput = {
+    clientId: HARBOUR,
+    name: "Mobile app",
+    description: null,
+    status: "active",
+    billingType: "day",
+    hourlyRateCents: null,
+    dayRateCents: 90000,
+    fixedPriceCents: null,
+    budgetCents: null,
+  };
+
+  it("lists jobs sorted by name, filtered by status", async () => {
+    const names = (await repo.jobs.list(ORG)).map((j) => j.name);
+    expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b)));
+
+    const completed = await repo.jobs.list(ORG, { status: "completed" });
+    expect(completed.map((j) => j.id)).toEqual(["job_website"]);
+  });
+
+  it("creates and fetches a job", async () => {
+    const created = await repo.jobs.create(ORG, jobInput);
+    expect(created).toMatchObject({
+      ...jobInput,
+      id: "new_1",
+      organisationId: ORG,
+    });
+    expect(await repo.jobs.get(ORG, created.id)).toEqual(created);
+  });
+
+  it("updates a job, keeping createdAt", async () => {
+    const updated = await repo.jobs.update(ORG, "job_portal" as JobId, {
+      ...jobInput,
+      status: "on_hold",
+    });
+    expect(updated).toMatchObject({
+      status: "on_hold",
+      createdAt: "2026-11-01T00:00:00.000Z",
+      updatedAt: "2026-11-17T00:00:00.000Z",
+    });
+  });
+
+  it("keeps jobs invisible to other organisations", async () => {
+    expect(await repo.jobs.get(OTHER_ORG, "job_portal" as JobId)).toBeNull();
+    expect(
+      await repo.jobs.update(OTHER_ORG, "job_portal" as JobId, jobInput),
+    ).toBeNull();
+    expect(await repo.jobs.list(OTHER_ORG)).toEqual([]);
   });
 });
