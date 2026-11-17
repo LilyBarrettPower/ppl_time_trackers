@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 
@@ -19,6 +19,17 @@ export const metadata: Metadata = {
     default: "Job Time Tracker",
   },
   description: "Track time on jobs and calculate billable amounts.",
+};
+
+export const viewport: Viewport = {
+  // Lets the layout extend under the iPhone notch / home indicator; the
+  // mobile nav then pads itself with env(safe-area-inset-bottom).
+  viewportFit: "cover",
+  // Colours the phone's browser bar to match the app's surface colour.
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
+    { media: "(prefers-color-scheme: dark)", color: "#16191e" },
+  ],
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

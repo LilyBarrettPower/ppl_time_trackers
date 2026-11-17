@@ -1,28 +1,94 @@
 @import "tailwindcss";
 
+/*
+ * Design tokens.
+ *
+ * Colours are named by their JOB, not their appearance. Components use
+ * classes like `bg-surface` or `text-muted`, and these variables decide
+ * what that looks like in light and dark mode. To rebrand, change the
+ * accent values here and nowhere else.
+ */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
+  --background: #f6f7f9; /* page behind everything */
+  --surface: #ffffff; /* cards, sidebar, inputs */
+  --subtle: #f1f3f5; /* hover states, table stripes */
+  --foreground: #16181d; /* main text */
+  --muted: #646b78; /* secondary text */
+  --border: #e3e6ea;
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --accent: #0f766e; /* brand colour (teal) */
+  --accent-foreground: #ffffff; /* text on top of accent */
+  --accent-subtle: #e6f4f2; /* tinted backgrounds */
+
+  --success: #15803d;
+  --success-subtle: #e8f5ec;
+  --warning: #b45309;
+  --warning-subtle: #fdf3e3;
+  --danger: #b91c1c;
+  --danger-subtle: #fdecec;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+    --background: #0d0f12;
+    --surface: #16191e;
+    --subtle: #1f232a;
+    --foreground: #eceef1;
+    --muted: #9aa1ad;
+    --border: #2a2f37;
+
+    --accent: #2dd4bf;
+    --accent-foreground: #04201d;
+    --accent-subtle: #10302c;
+
+    --success: #4ade80;
+    --success-subtle: #12291a;
+    --warning: #fbbf24;
+    --warning-subtle: #2e2410;
+    --danger: #f87171;
+    --danger-subtle: #321617;
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  /* The template set Arial here, which silently overrode the Geist font
-     loaded in layout.tsx. Using the theme's sans font fixes that. */
-  font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
+/* Expose the variables to Tailwind, e.g. --color-surface → bg-surface. */
+@theme inline {
+  --color-background: var(--background);
+  --color-surface: var(--surface);
+  --color-subtle: var(--subtle);
+  --color-foreground: var(--foreground);
+  --color-muted: var(--muted);
+  --color-border: var(--border);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent-subtle: var(--accent-subtle);
+  --color-success: var(--success);
+  --color-success-subtle: var(--success-subtle);
+  --color-warning: var(--warning);
+  --color-warning-subtle: var(--warning-subtle);
+  --color-danger: var(--danger);
+  --color-danger-subtle: var(--danger-subtle);
+
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+@layer base {
+  /* Tailwind v4 borders default to currentColor; use our token instead. */
+  *,
+  ::before,
+  ::after {
+    border-color: var(--color-border);
+  }
+
+  body {
+    background: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
+  }
+
+  /* Tells the browser to draw native controls (scrollbars, date pickers,
+     selects) in the matching light/dark style. */
+  :root {
+    color-scheme: light dark;
+  }
 }

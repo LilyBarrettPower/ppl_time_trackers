@@ -61,11 +61,15 @@ src/
 
 **Next.js 16 note:** `cacheComponents` is enabled. Pages are pre-rendered where possible, and per-request data must sit inside `<Suspense>` or be cached with `"use cache"`. The docs are in `node_modules/next/dist/docs/`.
 
+**Current user:** `getCurrentMember()` in `lib/session/` is the only way code asks "who is using the app?" For now it reads the `viewing_as` cookie set by the member switcher. In Stage 9 it will read the Supabase session instead, and nothing that calls it changes.
+
+**Styling:** colours are semantic tokens defined in `src/app/globals.css` (`bg-surface`, `text-muted`, `bg-accent`…), with light and dark values. Components never hard-code colours. `/ui-kit` shows every component.
+
 ## Stages
 
 1. ✅ Project setup
 2. ✅ Types, Zod schemas, sample data, billing + GST functions with tests
-3. App shell, UI components, "Viewing as" member switcher
+3. ✅ App shell, UI components, "Viewing as" member switcher
 4. Clients
 5. Jobs (billing types, rates)
 6. Time tracking (manual entry + timer)
