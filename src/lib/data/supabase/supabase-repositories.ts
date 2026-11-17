@@ -1,0 +1,434 @@
+/**
+ * The Supabase implementation of the repositories: the same contract as
+ * the sample data, backed by Postgres.
+ *
+ * Every query runs AS THE LOGGED-IN USER, so row-level security already
+ * limits it to their organisation. We still add .eq("organisation_id", …)
+ * to every query: belt and braces, and it makes the intent obvious.
+ */
+import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
+import type { Repositories } from "../repositories";
+import {
+  fromClientInput,
+  fromJobInput,
+  fromMemberInput,
+  fromOrganisationInput,
+  fromTimeEntryInput,
+  toClient,
+  toJob,
+  toMember,
+  toOrganisation,
+  toRunningTimer,
+  toTimeEntry,
+  type ClientRow,
+  type JobRow,
+  type MemberRow,
+  type OrganisationRow,
+  type RunningTimerRow,
+  type TimeEntryRow,
+} from "./mappers";
+
+/** Supabase returns { data, error } instead of throwing; turn errors into exceptions. */
+function check<T>(result: { data: T; error: PostgrestError | null }): T {
+  if (result.error) {
+    throw new Error(`Database error: ${result.error.message}`, {
+      cause: result.error,
+    });
+  }
+  return result.data;
+}
+
+/** For .single(): exactly one row is expected (Supabase errors if there is none). */
+function one<T>(result: { data: T | null; error: PostgrestError | null }): T {
+  const data = check(result);
+  if (data === null) throw new Error("Database error: no row returned");
+  return data;
+}
+
+/**
+ * Supabase returns at most 1,000 rows per request by default. A report over
+ * a busy year could have more time entries than that, and they'd be cut
+ * off WITHOUT any error. So read in pages until a page comes back short.
+ */
+const PAGE_SIZE = 1000;
+async function fetchAll<R>(
+  page: (
+    from: number,
+    to: number,
+  ) => PromiseLike<{ data: R[] | null; error: PostgrestError | null }>,
+): Promise<R[]> {
+  const rows: R[] = [];
+  for (let from = 0; ; from += PAGE_SIZE) {
+    const batch = check(await page(from, from + PAGE_SIZE - 1)) ?? [];
+    rows.push(...batch);
+    if (batch.length < PAGE_SIZE) return rows;
+  }
+}
+
+export function createSupabaseRepositories(
+  /** Called per query, so each request uses its own logged-in client. */
+  getClient: () => Promise<SupabaseClient>,
+): Repositories {
+  const db = async () => await getClient();
+
+  return {
+    organisations: {
+      async get(orgId) {
+        const row = check(
+          await (
+            await db()
+          )
+            .from("organisations")
+            .select("*")
+            .eq("id", orgId)
+            .maybeSingle<OrganisationRow>(),
+        );
+        return row ? toOrganisation(row) : null;
+      },
+
+      async update(orgId, input) {
+        const row = check(
+          await (
+            await db()
+          )
+            .from("organisations")
+            .update(fromOrganisationInput(input))
+            .eq("id", orgId)
+            .select()
+            .maybeSingle<OrganisationRow>(),
+        );
+        return row ? toOrganisation(row) : null;
+      },
+    },
+
+    members: {
+      async list(orgId) {
+        const rows = check(
+          await (
+            await db()
+          )
+            .from("members")
+            .select("*")
+            .eq("organisation_id", orgId)
+            .order("name")
+            .returns<MemberRow[]>(),
+        );
+        return (rows ?? []).map(toMember);
+      },
+
+      async get(orgId, id) {
+        const row = check(
+          await (
+            await db()
+          )
+            .from("members")
+            .select("*")
+            .eq("organisation_id", orgId)
+            .eq("id", id)
+            .maybeSingle<MemberRow>(),
+        );
+        return row ? toMember(row) : null;
+      },
+
+      async create(orgId, input, { userId } = {}) {
+        const row = one(
+          await (
+            await db()
+          )
+            .from("members")
+            .insert({
+              ...fromMemberInput(input),
+              organisation_id: orgId,
+              user_id: userId ?? null,
+            })
+            .select()
+            .single<MemberRow>(),
+        );
+        return toMember(row);
+      },
+
+      async update(orgId, id, input) {
+        const row = check(
+          await (
+            await db()
+          )
+            .from("members")
+            .update(fromMemberInput(input))
+            .eq("organisation_id", orgId)
+            .eq("id", id)
+            .select()
+            .maybeSingle<MemberRow>(),
+        );
+        return row ? toMember(row) : null;
+      },
+
+      async setActive(orgId, id, active) {
+        const row = check(
+          await (
+            await db()
+          )
+            .from("members")
+            .update({ active })
+            .eq("organisation_id", orgId)
+            .eq("id", id)
+            .select()
+            .maybeSingle<MemberRow>(),
+        );
+        return row ? toMember(row) : null;
+      },
+    },
+
+    clients: {
+      async list(orgId, { status = "active" } = {}) {
+        let query = (await db())
+          .from("clients")
+          .select("*")
+          .eq("organisation_id", orgId);
+        if (status !== "all")
+          query = query.eq("archived", status === "archived");
+        const rows = check(await query.order("name").returns<ClientRow[]>());
+        return (rows ?? []).map(toClient);
+      },
+
+      async get(orgId, id) {
+        const row = check(
+          await (
+            await db()
+          )
+            .from("clients")
+            .select("*")
+            .eq("organisation_id", orgId)
+            .eq("id", id)
+            .maybeSingle<ClientRow>(),
+        );
+        return row ? toClient(row) : null;
+      },
+
+      async create(orgId, input) {
+        const row = one(
+          await (
+            await db()
+          )
+            .from("clients")
+            .insert({ ...fromClientInput(input), organisation_id: orgId })
+            .select()
+            .single<ClientRow>(),
+        );
+        return toClient(row);
+      },
+
+      async update(orgId, id, input) {
+        const row = check(
+          await (
+            await db()
+          )
+            .from("clients")
+            .update(fromClientInput(input))
+            .eq("organisation_id", orgId)
+            .eq("id", id)
+            .select()
+            .maybeSingle<ClientRow>(),
+        );
+        return row ? toClient(row) : null;
+      },
+
+      async setArchived(orgId, id, archived) {
+        const row = check(
+          await (
+            await db()
+          )
+            .from("clients")
+            .update({ archived })
+            .eq("organisation_id", orgId)
+            .eq("id", id)
+            .select()
+            .maybeSingle<ClientRow>(),
+        );
+        return row ? toClient(row) : null;
+      },
+    },
+
+    jobs: {
+      async list(orgId, { clientId, status } = {}) {
+        let query = (await db())
+          .from("jobs")
+          .select("*")
+          .eq("organisation_id", orgId);
+        if (clientId) query = query.eq("client_id", clientId);
+        if (status) query = query.eq("status", status);
+        const rows = check(await query.order("name").returns<JobRow[]>());
+        return (rows ?? []).map(toJob);
+      },
+
+      async get(orgId, id) {
+        const row = check(
+          await (
+            await db()
+          )
+            .from("jobs")
+            .select("*")
+            .eq("organisation_id", orgId)
+            .eq("id", id)
+            .maybeSingle<JobRow>(),
+        );
+        return row ? toJob(row) : null;
+      },
+
+      async create(orgId, input) {
+        const row = one(
+          await (
+            await db()
+          )
+            .from("jobs")
+            .insert({ ...fromJobInput(input), organisation_id: orgId })
+            .select()
+            .single<JobRow>(),
+        );
+        return toJob(row);
+      },
+
+      async update(orgId, id, input) {
+        const row = check(
+          await (
+            await db()
+          )
+            .from("jobs")
+            .update(fromJobInput(input))
+            .eq("organisation_id", orgId)
+            .eq("id", id)
+            .select()
+            .maybeSingle<JobRow>(),
+        );
+        return row ? toJob(row) : null;
+      },
+    },
+
+    timeEntries: {
+      async list(orgId, { jobIds, memberId, from, to } = {}) {
+        // An empty job list means "no jobs match", so no entries.
+        if (jobIds && jobIds.length === 0) return [];
+        const client = await db();
+        const rows = await fetchAll<TimeEntryRow>((start, end) => {
+          let query = client
+            .from("time_entries")
+            .select("*")
+            .eq("organisation_id", orgId);
+          if (jobIds) query = query.in("job_id", [...jobIds]);
+          if (memberId) query = query.eq("member_id", memberId);
+          if (from) query = query.gte("date", from);
+          if (to) query = query.lte("date", to);
+          return query
+            .order("date", { ascending: false })
+            .order("created_at", { ascending: false })
+            .order("id") // a stable order, so pages never overlap
+            .range(start, end);
+        });
+        return (rows ?? []).map(toTimeEntry);
+      },
+
+      async get(orgId, id) {
+        const row = check(
+          await (
+            await db()
+          )
+            .from("time_entries")
+            .select("*")
+            .eq("organisation_id", orgId)
+            .eq("id", id)
+            .maybeSingle<TimeEntryRow>(),
+        );
+        return row ? toTimeEntry(row) : null;
+      },
+
+      async create(orgId, input) {
+        const row = one(
+          await (
+            await db()
+          )
+            .from("time_entries")
+            .insert({ ...fromTimeEntryInput(input), organisation_id: orgId })
+            .select()
+            .single<TimeEntryRow>(),
+        );
+        return toTimeEntry(row);
+      },
+
+      async update(orgId, id, input) {
+        const row = check(
+          await (
+            await db()
+          )
+            .from("time_entries")
+            .update(fromTimeEntryInput(input))
+            .eq("organisation_id", orgId)
+            .eq("id", id)
+            .select()
+            .maybeSingle<TimeEntryRow>(),
+        );
+        return row ? toTimeEntry(row) : null;
+      },
+
+      async delete(orgId, id) {
+        const rows = check(
+          await (
+            await db()
+          )
+            .from("time_entries")
+            .delete()
+            .eq("organisation_id", orgId)
+            .eq("id", id)
+            .select("id"),
+        );
+        return (rows ?? []).length > 0;
+      },
+    },
+
+    timers: {
+      async get(orgId, memberId) {
+        const row = check(
+          await (
+            await db()
+          )
+            .from("running_timers")
+            .select("*")
+            .eq("organisation_id", orgId)
+            .eq("member_id", memberId)
+            .maybeSingle<RunningTimerRow>(),
+        );
+        return row ? toRunningTimer(row) : null;
+      },
+
+      async start(orgId, timer) {
+        // upsert = insert, or replace the member's existing timer.
+        const row = one(
+          await (
+            await db()
+          )
+            .from("running_timers")
+            .upsert({
+              member_id: timer.memberId,
+              organisation_id: orgId,
+              job_id: timer.jobId,
+              description: timer.description,
+              started_at: timer.startedAt,
+            })
+            .select()
+            .single<RunningTimerRow>(),
+        );
+        return toRunningTimer(row);
+      },
+
+      async clear(orgId, memberId) {
+        check(
+          await (
+            await db()
+          )
+            .from("running_timers")
+            .delete()
+            .eq("organisation_id", orgId)
+            .eq("member_id", memberId),
+        );
+      },
+    },
+  };
+}

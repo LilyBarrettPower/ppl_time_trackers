@@ -162,7 +162,12 @@ export interface MemberRepository {
   /** Includes inactive members (their time is still in reports). Sorted by name. */
   list(orgId: OrganisationId): Promise<Member[]>;
   get(orgId: OrganisationId, id: MemberId): Promise<Member | null>;
-  create(orgId: OrganisationId, input: MemberInput): Promise<Member>;
+  /** `userId` links the member to their login (Supabase mode). */
+  create(
+    orgId: OrganisationId,
+    input: MemberInput,
+    options?: { userId?: string },
+  ): Promise<Member>;
   update(
     orgId: OrganisationId,
     id: MemberId,

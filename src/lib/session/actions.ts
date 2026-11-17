@@ -5,11 +5,16 @@
  * is what makes every export in this file one.
  */
 import { cookies } from "next/headers";
+import { isSupabaseMode } from "@/lib/supabase/config";
 import { listActiveMembers, MEMBER_COOKIE } from "./current-member";
 
 const ONE_YEAR_SECONDS = 60 * 60 * 24 * 365;
 
 export async function switchMember(formData: FormData): Promise<void> {
+  // Sample mode only. With real logins, pretending to be someone else
+  // would be a security hole, so this does nothing.
+  if (isSupabaseMode()) return;
+
   const memberId = formData.get("memberId");
 
   // Never trust input from the browser: confirm it's a real, active member.

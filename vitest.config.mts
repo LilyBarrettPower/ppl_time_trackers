@@ -10,6 +10,7 @@ export default defineConfig({
     // Business logic is plain TypeScript, so a Node environment is enough —
     // no simulated browser needed.
     environment: "node",
-    include: ["src/**/*.test.ts"],
+    // supabase/tests: the database schema and security rules, run in PGlite.
+    include: ["src/**/*.test.ts", "supabase/**/*.test.ts"],
   },
 });

@@ -1,0 +1,37 @@
+# Connecting Supabase
+
+Without these steps the app runs on built-in sample data with a "Viewing as" switcher. With them, it uses a real Postgres database and real logins.
+
+## 1. Create a project
+
+1. Sign up at [supabase.com](https://supabase.com) (the free plan is enough).
+2. **New project**. Pick a name, a strong database password (save it in your password manager), and the region closest to you (e.g. _Sydney_ for New Zealand).
+3. Wait a minute or two while it's set up.
+
+## 2. Create the tables
+
+1. In the project, open **SQL Editor** → **New query**.
+2. Paste the whole of [`supabase/migrations/20261117000000_initial_schema.sql`](../supabase/migrations/20261117000000_initial_schema.sql) and click **Run**. It should say "Success. No rows returned".
+3. Check **Table Editor**: you should see `organisations`, `members`, `clients`, `jobs`, `time_entries` and `running_timers`, each marked as having RLS enabled.
+
+Run each migration file once, in name order. Future stages may add more files.
+
+## 3. Copy the keys into `.env.local`
+
+1. Copy `.env.example` to a new file called `.env.local` in the project folder.
+2. In Supabase, open **Project Settings**:
+   - **Data API**: copy the project URL into `NEXT_PUBLIC_SUPABASE_URL`.
+   - **API Keys**: copy the _publishable_ key (`sb_publishable_…`) into `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, and a _secret_ key (`sb_secret_…`) into `SUPABASE_SECRET_KEY`.
+3. Restart `npm run dev`.
+
+`.env.local` is ignored by git. **Never commit or share the secret key**: it bypasses all security rules. The publishable key is designed to be public.
+
+## 4. Sign up
+
+Open the app. You'll be sent to **Sign in**; choose **Create an account**. That creates your business with you as its owner. Add your team under **Settings → Team**, giving each person a starting password.
+
+No email settings are needed: accounts are created already confirmed, so Supabase never has to send a confirmation email.
+
+## Going back to sample data
+
+Empty the three values in `.env.local` (or rename the file) and restart.

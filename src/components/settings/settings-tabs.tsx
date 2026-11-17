@@ -1,7 +1,11 @@
 import { FilterTabs } from "@/components/ui/filter-tabs";
 
-/** Switches between the two settings pages. */
-export function SettingsTabs({ active }: { active: "business" | "team" }) {
+/** Switches between the settings pages. */
+export function SettingsTabs({
+  active,
+}: {
+  active: "business" | "team" | "account";
+}) {
   return (
     <div className="mb-6">
       <FilterTabs
@@ -13,6 +17,11 @@ export function SettingsTabs({ active }: { active: "business" | "team" }) {
             active: active === "business",
           },
           { href: "/settings/team", label: "Team", active: active === "team" },
+          {
+            href: "/settings/account",
+            label: "Account",
+            active: active === "account",
+          },
         ]}
       />
     </div>

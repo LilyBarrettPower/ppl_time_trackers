@@ -61,12 +61,16 @@ src/
 │   └── <feature>/  clients/, jobs/, time/, dashboard/, settings/
 ├── lib/
 │   ├── domain/     Pure business logic + tests. No React, no database imports.
-│   ├── data/       Repository interfaces + implementations (sample now, Supabase later)
+│   ├── data/       Repository interfaces + implementations (sample/, supabase/)
+│   ├── supabase/   Supabase clients (server, admin) and the mode switch
+│   ├── auth/       Sign-in/up actions, login management (admin key)
 │   └── validation/ Zod schemas
 └── types/          Shared TypeScript types
 ```
 
-**Repository pattern:** pages and Server Actions call `repo` from `lib/data` (e.g. `repo.clients.list(orgId)`), never the data source directly. Every method takes an `organisationId`. Interfaces live in `lib/data/repositories.ts`. Moving from sample data to Supabase means adding a new implementation and changing one line in `lib/data/index.ts`.
+`supabase/migrations/` holds the database schema as SQL; `supabase/tests/` tests it (and its security rules) in PGlite. `src/proxy.ts` refreshes logins on each request.
+
+**Repository pattern:** pages and Server Actions call `repo` from `lib/data` (e.g. `repo.clients.list(orgId)`), never the data source directly. Every method takes an `organisationId`. Interfaces live in `lib/data/repositories.ts`. `lib/data/index.ts` picks the implementation: Supabase when its settings are present, otherwise the sample data. The Supabase version reads all pages of large results (Supabase returns at most 1,000 rows per request and silently stops there).
 
 **Data flow:** Server Components read data, Server Actions change it, and Client Components are used only for interactivity (forms, the timer). Each Server Action: (1) identifies the caller with `getCurrentMember()`, (2) checks permission where the action is restricted (settings and team), (3) validates input with Zod, (4) scopes the change to the caller's organisation, then (5) returns field errors (`FormState`) or redirects. Forms use React's `useActionState`. Hiding a button in a page is only a courtesy; the check inside the action is what protects the data.
 
@@ -82,7 +86,7 @@ src/
 
 **Next.js 16 note:** `cacheComponents` is enabled. Pages are pre-rendered where possible, and request-time data must sit inside `<Suspense>`. **Rule: every page that reads data gets a `loading.tsx` in its own folder** (re-exporting `PageSkeleton`). The dev server reports any route that breaks this. Components using `usePathname()` in the shared layout are also wrapped in `<Suspense>`. Pages that stream can't change their HTTP status, so `notFound()` shows the not-found UI with status 200, which is fine for a private app. The docs are in `node_modules/next/dist/docs/`.
 
-**Current user:** `getCurrentMember()` in `lib/session/` is the only way code asks "who is using the app?" For now it reads the `viewing_as` cookie set by the member switcher. In Stage 9 it will read the Supabase session instead, and nothing that calls it changes.
+**Current user:** `getCurrentMember()` in `lib/session/` is the only way code asks "who is using the app?" In Supabase mode it verifies the login token (`getClaims()`, never the unverified `getSession()`) and loads that login's member record; no login → `/login`, no active membership → signed out with an explanation. In sample mode it reads the `viewing_as` cookie set by the switcher.
 
 **Styling:** colours are semantic tokens defined in `src/app/globals.css` (`bg-surface`, `text-muted`, `bg-accent`…), with light and dark values. Components never hard-code colours. `/ui-kit` shows every component.
 
@@ -96,5 +100,16 @@ src/
 6. ✅ Time tracking (time log with filters, manual entry with live preview, server-side timer, edit/delete)
 7. ✅ Dashboard & reports (week/month dashboard with chart and budgets, reports by client/job/member, CSV export)
 8. ✅ Team & settings (business settings, team management with roles, permission checks in pages and actions)
-9. Supabase (schema, auth, row-level security, swap repository)
+9. 🔶 Supabase, built; live check against a real project pending (schema with row-level security, email + password logins, public sign-up, Supabase repositories). Setup: [supabase-setup.md](supabase-setup.md)
 10. Deploy to Cloudflare
+
+## Supabase
+
+- **Two modes.** With `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` set, the app uses Supabase and real logins; without them it uses the sample data, so it always runs. The "Viewing as" switcher only exists in sample mode.
+- **Three layers of security.** (1) `proxy.ts` sends logged-out visitors to `/login` (a convenience). (2) `getCurrentMember()` and the permission checks in every page and Server Action. (3) **Row-level security** in Postgres: every table only returns rows from the caller's organisation, and inactive members see nothing. Even a bug in the app can't leak another business's data.
+- **Database rules mirror the app rules:** owners/admins manage settings and the team; only owners change owners; nobody deactivates themselves; at least one active owner (a trigger, which locks the organisation row so two simultaneous changes can't both pass). Column privileges stop a member being moved to another login or business.
+- **Composite foreign keys** (`(client_id, organisation_id)` → clients) make it impossible for a job, time entry or timer to reference another organisation's rows.
+- **Sign-up** (public): creates the login with the admin API (already confirmed, so no email is needed), signs in, then calls `create_organisation()`, a database function that creates the business and its owner in one transaction. Each failed step undoes the earlier ones.
+- **Adding a member:** the admin sets a starting password. The login is created first, then the member row linked to it (removed again if that fails). Changing a member's email also changes their login email.
+- **The secret key** (`SUPABASE_SECRET_KEY`) bypasses RLS. It's used only in `lib/auth/accounts.ts` for managing logins, always after permission checks, and `server-only` stops it reaching the browser. Business data always uses the logged-in user's own client.
+- **Known gaps:** no "forgot password" email yet (an owner/admin can't reset a password either; needs an email provider or an admin reset page), and public sign-up has no bot protection (Cloudflare Turnstile is a natural fit in Stage 10).

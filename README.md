@@ -2,7 +2,7 @@
 
 A time tracker for contractor businesses. It manages clients, jobs and rates, records time, and calculates billable amounts (excl. and incl. GST).
 
-**Stack:** Next.js (App Router) · TypeScript · Tailwind CSS · Supabase (planned) · Cloudflare Workers via OpenNext (planned)
+**Stack:** Next.js (App Router) · TypeScript · Tailwind CSS · Supabase (Postgres + Auth) · Cloudflare Workers via OpenNext (planned)
 
 See [docs/architecture.md](docs/architecture.md) for the design decisions and the stage plan.
 
@@ -14,6 +14,8 @@ Requires Node.js 22 or later.
 npm install
 npm run dev        # http://localhost:3000
 ```
+
+Out of the box the app uses built-in sample data. To use a real database and logins, follow [docs/supabase-setup.md](docs/supabase-setup.md).
 
 ## Scripts
 

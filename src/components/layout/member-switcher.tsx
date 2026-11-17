@@ -4,7 +4,9 @@ import {
   listActiveMembers,
 } from "@/lib/session/current-member";
 import { cn } from "@/lib/cn";
+import { isSupabaseMode } from "@/lib/supabase/config";
 import { MemberSwitcherForm } from "./member-switcher-form";
+import { UserMenu } from "./user-menu";
 
 /**
  * Server half of the switcher: reads the cookie and hands plain data to
@@ -12,6 +14,9 @@ import { MemberSwitcherForm } from "./member-switcher-form";
  */
 async function MemberSwitcherInner({ compact }: { compact?: boolean }) {
   const current = await getCurrentMember();
+  // Real logins: show who is signed in instead of a switcher.
+  if (isSupabaseMode()) return <UserMenu member={current} compact={compact} />;
+
   const members = listActiveMembers().map(({ id, name }) => ({ id, name }));
 
   return (

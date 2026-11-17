@@ -11,6 +11,7 @@ import { redirect } from "next/navigation";
 import { repo } from "@/lib/data";
 import { buildEntrySnapshot, snapshotForSave } from "@/lib/domain/billing";
 import { timerToEntryTimes } from "@/lib/domain/dates";
+import { safeReturnPath } from "@/lib/safe-path";
 import { getCurrentMember } from "@/lib/session/current-member";
 import {
   fieldErrors,
@@ -42,16 +43,6 @@ async function loadBillingContext(orgId: OrganisationId, jobId: JobId) {
 async function isActiveMember(orgId: OrganisationId, memberId: string) {
   const members = await repo.members.list(orgId);
   return members.some((m) => m.id === memberId && m.active);
-}
-
-/**
- * Where to go after saving. Only same-site paths are allowed. Otherwise a
- * crafted link could bounce people to another website ("open redirect").
- */
-function safeReturnPath(value: string | undefined, fallback: string): string {
-  return value && value.startsWith("/") && !value.startsWith("//")
-    ? value
-    : fallback;
 }
 
 // ─── Time entries ───────────────────────────────────────────────────────────

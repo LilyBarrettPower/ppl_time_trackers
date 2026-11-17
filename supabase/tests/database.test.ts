@@ -1,0 +1,329 @@
+/**
+ * Tests for the database schema and its security rules (row-level security).
+ *
+ * Runs the real migration in PGlite, a full Postgres compiled to
+ * WebAssembly, then acts as different logged-in users to prove that the
+ * DATABASE refuses what it should, even if the app had a bug.
+ */
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { PGlite } from "@electric-sql/pglite";
+import { beforeAll, describe, expect, it } from "vitest";
+
+const dir = join(__dirname, "..");
+const read = (path: string) => readFileSync(join(dir, path), "utf8");
+
+// Fixed IDs for the logins.
+const ALICE = "00000000-0000-4000-8000-00000000000a"; // owner, business A
+const BEN = "00000000-0000-4000-8000-00000000000b"; // admin, business A
+const CARA = "00000000-0000-4000-8000-00000000000c"; // member, business A
+const OMAR = "00000000-0000-4000-8000-00000000000d"; // owner, business B
+
+let db: PGlite;
+let orgA: string;
+let orgB: string;
+
+/** Run SQL as a logged-in user (or logged out with null), like the API would. */
+async function as<T>(
+  userId: string | null,
+  sql: string,
+  params: unknown[] = [],
+) {
+  await db.exec("reset role");
+  await db.query("select set_config('request.jwt.claim.sub', $1, false)", [
+    userId ?? "",
+  ]);
+  await db.exec(`set role ${userId ? "authenticated" : "anon"}`);
+  try {
+    return (await db.query<T>(sql, params)).rows;
+  } finally {
+    await db.exec("reset role");
+  }
+}
+
+/** Run SQL as the database owner (bypasses RLS), for setup and checks. */
+async function asOwner<T>(sql: string, params: unknown[] = []) {
+  await db.exec("reset role");
+  return (await db.query<T>(sql, params)).rows;
+}
+
+beforeAll(async () => {
+  db = new PGlite();
+  await db.exec(read("tests/supabase-stub.sql"));
+  for (const file of readdirSync(join(dir, "migrations")).sort()) {
+    await db.exec(read(join("migrations", file)));
+  }
+
+  await asOwner(
+    `insert into auth.users (id, email) values
+       ($1, 'alice@a.test'), ($2, 'ben@a.test'), ($3, 'cara@a.test'), ($4, 'OMAR@b.test')`,
+    [ALICE, BEN, CARA, OMAR],
+  );
+
+  // Sign-up: Alice and Omar each create a business.
+  [{ id: orgA }] = await as<{ id: string }>(
+    ALICE,
+    "select public.create_organisation('Business A', 'Alice') as id",
+  );
+  [{ id: orgB }] = await as<{ id: string }>(
+    OMAR,
+    "select public.create_organisation('Business B', 'Omar') as id",
+  );
+
+  // Alice (owner) adds Ben as admin and Cara as member.
+  await as(
+    ALICE,
+    `insert into public.members (organisation_id, user_id, name, email, role) values
+       ($1, $2, 'Ben', 'ben@a.test', 'admin'), ($1, $3, 'Cara', 'cara@a.test', 'member')`,
+    [orgA, BEN, CARA],
+  );
+
+  // Some business data in A, and a client in B.
+  await as(
+    ALICE,
+    `insert into public.clients (id, organisation_id, name, currency)
+       values ('10000000-0000-4000-8000-000000000001', $1, 'Client of A', 'NZD')`,
+    [orgA],
+  );
+  await as(
+    OMAR,
+    `insert into public.clients (id, organisation_id, name, currency)
+       values ('20000000-0000-4000-8000-000000000001', $1, 'Client of B', 'NZD')`,
+    [orgB],
+  );
+});
+
+const CLIENT_A = "10000000-0000-4000-8000-000000000001";
+const CLIENT_B = "20000000-0000-4000-8000-000000000001";
+
+describe("sign-up", () => {
+  it("creates the business with the caller as owner, email lower-cased", async () => {
+    const rows = await asOwner<{ role: string; email: string }>(
+      "select role, email from public.members where user_id = $1",
+      [OMAR],
+    );
+    expect(rows).toEqual([{ role: "owner", email: "omar@b.test" }]);
+  });
+
+  it("refuses a second business for the same login", async () => {
+    await expect(
+      as(ALICE, "select public.create_organisation('Another', 'Alice')"),
+    ).rejects.toThrow(/already belongs to a business/);
+  });
+
+  it("can't be called while logged out", async () => {
+    await expect(
+      as(null, "select public.create_organisation('X', 'Y')"),
+    ).rejects.toThrow(/permission denied/);
+  });
+});
+
+describe("isolation between businesses", () => {
+  it("each business only sees its own rows", async () => {
+    const seenByOmar = await as<{ name: string }>(
+      OMAR,
+      "select name from public.clients",
+    );
+    expect(seenByOmar.map((c) => c.name)).toEqual(["Client of B"]);
+    expect(
+      await as(OMAR, "select * from public.organisations where id = $1", [
+        orgA,
+      ]),
+    ).toEqual([]);
+    expect(
+      await as(
+        OMAR,
+        "select * from public.members where organisation_id = $1",
+        [orgA],
+      ),
+    ).toEqual([]);
+  });
+
+  it("can't insert into another business", async () => {
+    await expect(
+      as(
+        OMAR,
+        "insert into public.clients (organisation_id, name, currency) values ($1, 'Sneaky', 'NZD')",
+        [orgA],
+      ),
+    ).rejects.toThrow(/row-level security/);
+  });
+
+  it("can't change or delete another business's rows (they're invisible)", async () => {
+    await as(OMAR, "update public.clients set name = 'Hacked' where id = $1", [
+      CLIENT_A,
+    ]);
+    await as(OMAR, "delete from public.clients where id = $1", [CLIENT_A]);
+    const [row] = await asOwner<{ name: string }>(
+      "select name from public.clients where id = $1",
+      [CLIENT_A],
+    );
+    expect(row.name).toBe("Client of A");
+  });
+
+  it("can't link a job to another business's client", async () => {
+    await expect(
+      as(
+        OMAR,
+        "insert into public.jobs (organisation_id, client_id, name, billing_type) values ($1, $2, 'Job', 'hourly')",
+        [orgB, CLIENT_A],
+      ),
+    ).rejects.toThrow(/foreign key/);
+  });
+
+  it("logged-out visitors can't read anything", async () => {
+    await expect(as(null, "select * from public.clients")).rejects.toThrow(
+      /permission denied/,
+    );
+  });
+});
+
+describe("roles", () => {
+  it("members can't change business settings", async () => {
+    await as(
+      CARA,
+      "update public.organisations set name = 'Cara Ltd' where id = $1",
+      [orgA],
+    );
+    const [org] = await asOwner<{ name: string }>(
+      "select name from public.organisations where id = $1",
+      [orgA],
+    );
+    expect(org.name).toBe("Business A");
+  });
+
+  it("admins can change business settings", async () => {
+    await as(
+      BEN,
+      "update public.organisations set hours_per_day = 7.5 where id = $1",
+      [orgA],
+    );
+    const [org] = await asOwner<{ hours_per_day: string }>(
+      "select hours_per_day from public.organisations where id = $1",
+      [orgA],
+    );
+    expect(Number(org.hours_per_day)).toBe(7.5);
+  });
+
+  it("members can't add members", async () => {
+    await expect(
+      as(
+        CARA,
+        "insert into public.members (organisation_id, name, email, role) values ($1, 'X', 'x@a.test', 'member')",
+        [orgA],
+      ),
+    ).rejects.toThrow(/row-level security/);
+  });
+
+  it("admins can't create owners or change the owner", async () => {
+    await expect(
+      as(
+        BEN,
+        "insert into public.members (organisation_id, name, email, role) values ($1, 'X', 'x@a.test', 'owner')",
+        [orgA],
+      ),
+    ).rejects.toThrow(/row-level security/);
+    await as(
+      BEN,
+      "update public.members set role = 'member' where user_id = $1",
+      [ALICE],
+    );
+    const [alice] = await asOwner<{ role: string }>(
+      "select role from public.members where user_id = $1",
+      [ALICE],
+    );
+    expect(alice.role).toBe("owner");
+    await expect(
+      as(BEN, "update public.members set role = 'owner' where user_id = $1", [
+        BEN,
+      ]),
+    ).rejects.toThrow(/row-level security/);
+  });
+
+  it("nobody can move a member to another login or business", async () => {
+    await expect(
+      as(ALICE, "update public.members set user_id = $1 where user_id = $2", [
+        OMAR,
+        CARA,
+      ]),
+    ).rejects.toThrow(/permission denied/);
+  });
+});
+
+describe("team safeguards", () => {
+  it("the last active owner can't be demoted", async () => {
+    await expect(
+      as(ALICE, "update public.members set role = 'admin' where user_id = $1", [
+        ALICE,
+      ]),
+    ).rejects.toThrow(/at least one active owner/);
+  });
+
+  it("nobody can deactivate themselves", async () => {
+    await expect(
+      as(BEN, "update public.members set active = false where user_id = $1", [
+        BEN,
+      ]),
+    ).rejects.toThrow(/deactivate yourself/);
+  });
+
+  it("deactivated members see nothing", async () => {
+    await as(
+      ALICE,
+      "update public.members set active = false where user_id = $1",
+      [CARA],
+    );
+    expect(await as(CARA, "select * from public.clients")).toEqual([]);
+    await as(
+      ALICE,
+      "update public.members set active = true where user_id = $1",
+      [CARA],
+    );
+    expect(await as(CARA, "select * from public.clients")).toHaveLength(1);
+  });
+});
+
+describe("time entries", () => {
+  it("can't be logged against another business's member", async () => {
+    await as(
+      ALICE,
+      `insert into public.jobs (id, organisation_id, client_id, name, billing_type)
+       values ('30000000-0000-4000-8000-000000000001', $1, $2, 'Job A', 'hourly')`,
+      [orgA, CLIENT_A],
+    );
+    const [omar] = await asOwner<{ id: string }>(
+      "select id from public.members where user_id = $1",
+      [OMAR],
+    );
+    await expect(
+      as(
+        ALICE,
+        `insert into public.time_entries (organisation_id, job_id, member_id, date, duration_minutes, billing_type, rate_cents)
+         values ($1, '30000000-0000-4000-8000-000000000001', $2, '2026-11-17', 60, 'hourly', 10000)`,
+        [orgA, omar.id],
+      ),
+    ).rejects.toThrow(/foreign key/);
+  });
+
+  it("enforce sensible values", async () => {
+    const [cara] = await asOwner<{ id: string }>(
+      "select id from public.members where user_id = $1",
+      [CARA],
+    );
+    await expect(
+      as(
+        CARA,
+        `insert into public.time_entries (organisation_id, job_id, member_id, date, duration_minutes, billing_type)
+         values ($1, '30000000-0000-4000-8000-000000000001', $2, '2026-11-17', 0, 'hourly')`,
+        [orgA, cara.id],
+      ),
+    ).rejects.toThrow(/check constraint/);
+  });
+
+  it("keep their unused client in B untouched by A", async () => {
+    const rows = await asOwner("select * from public.clients where id = $1", [
+      CLIENT_B,
+    ]);
+    expect(rows).toHaveLength(1);
+  });
+});

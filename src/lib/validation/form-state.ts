@@ -37,3 +37,13 @@ export function formDataToObject(formData: FormData): Record<string, string> {
   }
   return values;
 }
+
+/** A copy of the form values without some fields, e.g. passwords, which must never be sent back. */
+export function omitFields(
+  values: Record<string, string>,
+  ...names: string[]
+): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(values).filter(([key]) => !names.includes(key)),
+  );
+}

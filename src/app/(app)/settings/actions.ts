@@ -10,12 +10,20 @@
  */
 import { refresh, revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import {
+  changeLoginEmail,
+  createLogin,
+  deleteLogin,
+} from "@/lib/auth/accounts";
 import { repo } from "@/lib/data";
 import { canManage, checkMemberChange, isEmailTaken } from "@/lib/domain/team";
 import { getCurrentMember } from "@/lib/session/current-member";
+import { isSupabaseMode } from "@/lib/supabase/config";
+import { startingPasswordSchema } from "@/lib/validation/auth";
 import {
   fieldErrors,
   formDataToObject,
+  omitFields,
   type FormState,
 } from "@/lib/validation/form-state";
 import { memberSchema, organisationSchema } from "@/lib/validation/settings";
@@ -51,11 +59,27 @@ export async function createMember(
   formData: FormData,
 ): Promise<FormState> {
   const actor = await getCurrentMember();
-  const values = formDataToObject(formData);
+  const values = omitFields(formDataToObject(formData), "password");
   const orgId = actor.organisationId;
+  const loginsOn = isSupabaseMode();
 
+  // With real logins, a starting password is needed too. Validate both
+  // so every problem is shown at once.
   const parsed = memberSchema.safeParse(values);
-  if (!parsed.success) return { errors: fieldErrors(parsed.error), values };
+  const passwordCheck = loginsOn
+    ? startingPasswordSchema.safeParse({
+        password: formData.get("password") ?? "",
+      })
+    : null;
+  if (!parsed.success || (passwordCheck && !passwordCheck.success)) {
+    return {
+      errors: {
+        ...(passwordCheck?.error ? fieldErrors(passwordCheck.error) : {}),
+        ...(parsed.error ? fieldErrors(parsed.error) : {}),
+      },
+      values, // never send the password back
+    };
+  }
 
   const members = await repo.members.list(orgId);
   const problem = checkMemberChange({
@@ -73,7 +97,27 @@ export async function createMember(
     };
   }
 
-  await repo.members.create(orgId, parsed.data);
+  if (passwordCheck?.success) {
+    // Create their login first, then the member record linked to it. If
+    // the second step fails, remove the login so nothing is left half-made.
+    const login = await createLogin(
+      parsed.data.email,
+      passwordCheck.data.password,
+    );
+    if (!login.ok) {
+      return login.field
+        ? { errors: { [login.field]: login.message }, values }
+        : { message: login.message, values };
+    }
+    try {
+      await repo.members.create(orgId, parsed.data, { userId: login.userId });
+    } catch (error) {
+      await deleteLogin(login.userId);
+      throw error;
+    }
+  } else {
+    await repo.members.create(orgId, parsed.data);
+  }
   // A redirect only renders the new page, not the shared layout. The
   // "Viewing as" switcher lives in the layout, so ask for it to be
   // re-rendered too, or the new person wouldn't appear in it.
@@ -110,6 +154,17 @@ export async function updateMember(
       errors: { email: "Someone in the team already uses this email" },
       values,
     };
+  }
+
+  // Their email is also their login: change the login first, so a clash
+  // with another account stops us before anything is saved.
+  if (isSupabaseMode() && parsed.data.email !== target.email) {
+    const loginError = await changeLoginEmail(
+      orgId,
+      target.id,
+      parsed.data.email,
+    );
+    if (loginError) return { errors: { email: loginError }, values };
   }
 
   await repo.members.update(orgId, target.id, parsed.data);

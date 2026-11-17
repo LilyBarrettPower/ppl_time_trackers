@@ -14,6 +14,7 @@ export function MemberForm({
   member,
   roles,
   submitLabel,
+  askPassword = false,
 }: {
   action: (previous: FormState, formData: FormData) => Promise<FormState>;
   /** The member being edited; omit when adding someone. */
@@ -21,6 +22,8 @@ export function MemberForm({
   /** Roles the current user may give (admins can't make owners). */
   roles: MemberRole[];
   submitLabel: string;
+  /** Ask for a starting password (adding someone, with real logins on). */
+  askPassword?: boolean;
 }) {
   const [state, formAction, isPending] = useActionState(action, {});
   const value = (name: string, saved: string) => state.values?.[name] ?? saved;
@@ -66,6 +69,23 @@ export function MemberForm({
               />
             )}
           </Field>
+          {askPassword && (
+            <Field
+              label="Starting password"
+              error={error("password")}
+              className="sm:col-span-2"
+              hint="At least 8 characters. Give it to them privately; they can change it under Settings → Account."
+            >
+              {(props) => (
+                <Input
+                  name="password"
+                  type="password"
+                  autoComplete="new-password"
+                  {...props}
+                />
+              )}
+            </Field>
+          )}
           <Field
             label="Role"
             error={error("role")}
