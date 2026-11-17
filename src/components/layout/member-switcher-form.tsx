@@ -6,14 +6,9 @@ import { ChevronsUpDown } from "lucide-react";
 import { useTransition } from "react";
 import { switchMember } from "@/lib/session/actions";
 import { cn } from "@/lib/cn";
-import type { Member, MemberRole } from "@/types/domain";
+import { ROLE_LABELS } from "@/lib/domain/team";
+import type { Member } from "@/types/domain";
 import { Avatar } from "./avatar";
-
-const ROLE_LABEL: Record<MemberRole, string> = {
-  owner: "Owner",
-  admin: "Admin",
-  member: "Member",
-};
 
 export function MemberSwitcherForm({
   members,
@@ -49,7 +44,7 @@ export function MemberSwitcherForm({
                 {current.name}
               </span>
               <span className="block text-xs text-muted">
-                Viewing as · {ROLE_LABEL[current.role]}
+                Viewing as · {ROLE_LABELS[current.role]}
               </span>
             </span>
             <ChevronsUpDown className="size-4 text-muted" aria-hidden />

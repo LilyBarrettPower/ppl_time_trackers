@@ -134,12 +134,49 @@ export interface TimerRepository {
   clear(orgId: OrganisationId, memberId: MemberId): Promise<void>;
 }
 
+/** The business settings a person can change. */
+export type OrganisationSettingsInput = Pick<
+  Organisation,
+  | "name"
+  | "currency"
+  | "gstRegistered"
+  | "gstRateBps"
+  | "hoursPerDay"
+  | "timezone"
+  | "defaultHourlyRateCents"
+  | "defaultDayRateCents"
+>;
+
 export interface OrganisationRepository {
   get(orgId: OrganisationId): Promise<Organisation | null>;
+  update(
+    orgId: OrganisationId,
+    input: OrganisationSettingsInput,
+  ): Promise<Organisation | null>;
 }
 
+/** The fields a person can set on a member. */
+export type MemberInput = Pick<Member, "name" | "email" | "role">;
+
 export interface MemberRepository {
+  /** Includes inactive members (their time is still in reports). Sorted by name. */
   list(orgId: OrganisationId): Promise<Member[]>;
+  get(orgId: OrganisationId, id: MemberId): Promise<Member | null>;
+  create(orgId: OrganisationId, input: MemberInput): Promise<Member>;
+  update(
+    orgId: OrganisationId,
+    id: MemberId,
+    input: MemberInput,
+  ): Promise<Member | null>;
+  /**
+   * Deactivate or reactivate. We never delete members: their name must
+   * stay on the time they logged.
+   */
+  setActive(
+    orgId: OrganisationId,
+    id: MemberId,
+    active: boolean,
+  ): Promise<Member | null>;
 }
 
 export interface Repositories {

@@ -12,6 +12,8 @@ import type {
   ClientId,
   Job,
   JobId,
+  Member,
+  MemberId,
   OrganisationId,
   RunningTimer,
   TimeEntry,
@@ -20,6 +22,7 @@ import type {
 import type {
   ClientInput,
   JobInput,
+  MemberInput,
   Repositories,
   TimeEntryInput,
 } from "../repositories";
@@ -54,6 +57,9 @@ export function createSampleRepositories(
   const findClient = (orgId: OrganisationId, id: ClientId) =>
     store.clients.find((c) => c.id === id && c.organisationId === orgId);
 
+  const findMember = (orgId: OrganisationId, id: MemberId) =>
+    store.members.find((m) => m.id === id && m.organisationId === orgId);
+
   const findJob = (orgId: OrganisationId, id: JobId) =>
     store.jobs.find((j) => j.id === id && j.organisationId === orgId);
 
@@ -68,12 +74,54 @@ export function createSampleRepositories(
           ? copy(store.organisation)
           : null;
       },
+
+      async update(orgId, input) {
+        if (store.organisation.id !== orgId) return null;
+        Object.assign(store.organisation, input);
+        return copy(store.organisation);
+      },
     },
 
     members: {
       async list(orgId) {
         await beforeRead();
-        return copy(store.members.filter(inOrg(orgId)));
+        return copy(
+          store.members
+            .filter(inOrg(orgId))
+            .sort((a, b) => a.name.localeCompare(b.name)),
+        );
+      },
+
+      async get(orgId, id) {
+        await beforeRead();
+        const member = findMember(orgId, id);
+        return member ? copy(member) : null;
+      },
+
+      async create(orgId, input: MemberInput) {
+        const member: Member = {
+          ...input,
+          id: newId() as MemberId,
+          organisationId: orgId,
+          active: true,
+          createdAt: now().toISOString(),
+        };
+        store.members.push(member);
+        return copy(member);
+      },
+
+      async update(orgId, id, input) {
+        const member = findMember(orgId, id);
+        if (!member) return null;
+        Object.assign(member, input);
+        return copy(member);
+      },
+
+      async setActive(orgId, id, active) {
+        const member = findMember(orgId, id);
+        if (!member) return null;
+        member.active = active;
+        return copy(member);
       },
     },
 

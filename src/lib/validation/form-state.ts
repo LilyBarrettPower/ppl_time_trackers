@@ -7,11 +7,13 @@ import type { z } from "zod";
  *  - `values`:  what the person typed, so the form can be refilled
  *               (React clears a form after its action runs)
  *  - `message`: a general error not tied to one field
+ *  - `success`: a confirmation, for forms that stay on the same page
  */
 export interface FormState {
   errors?: Record<string, string>;
   values?: Record<string, string>;
   message?: string;
+  success?: string;
 }
 
 /** The first error message for each field, e.g. { name: "Name is required" }. */

@@ -14,12 +14,11 @@ import {
   Select,
   Textarea,
 } from "@/components/ui/form";
+import { currencyOptions as optionsFor } from "@/lib/currencies";
 import { centsToInputValue } from "@/lib/domain/money";
 import { formatRate } from "@/lib/format";
 import type { FormState } from "@/lib/validation/form-state";
 import type { Cents, Client } from "@/types/domain";
-
-const CURRENCIES = ["NZD", "AUD", "USD", "GBP", "EUR"];
 
 export function ClientForm({
   action,
@@ -58,9 +57,7 @@ export function ClientForm({
     : (client?.gstApplies ?? true);
 
   const currency = value("currency", client?.currency ?? orgDefaults.currency);
-  const currencyOptions = CURRENCIES.includes(currency)
-    ? CURRENCIES
-    : [currency, ...CURRENCIES];
+  const currencyOptions = optionsFor(currency);
 
   const rateHint = (cents: Cents | null, unit: "hourly" | "day") =>
     cents === null

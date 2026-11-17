@@ -3,6 +3,7 @@ import {
   addDays,
   endOfMonth,
   isValidIsoDate,
+  isValidTimeZone,
   rangeFor,
   resolveDateRange,
   startOfMonth,
@@ -205,5 +206,14 @@ describe("resolveDateRange", () => {
       from: null,
       to: null,
     });
+  });
+});
+
+describe("isValidTimeZone", () => {
+  it("accepts real IANA zones and rejects others", () => {
+    expect(isValidTimeZone("Pacific/Auckland")).toBe(true);
+    expect(isValidTimeZone("Australia/Sydney")).toBe(true);
+    expect(isValidTimeZone("Mars/Olympus_Mons")).toBe(false);
+    expect(isValidTimeZone("")).toBe(false);
   });
 });

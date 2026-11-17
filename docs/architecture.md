@@ -45,7 +45,10 @@ Organisation ──< Member
 - **Period reports count time-based billing only** (hourly and day-rate entries in the range). A fixed price isn't earned per period, so fixed-price jobs get their own section (price, hours in the period, hours to date, effective rate). Client pages still show all-time totals including fixed prices.
 - **Report GST** is calculated per client, then added up; amounts in different currencies are never combined.
 - **CSV export** has one row per entry, amounts excl. GST plus a "GST applies" column (the accounting system calculates GST on the invoice total). Text that a spreadsheet could run as a formula is prefixed with `'`.
-- **Permissions:** every member sees all of the organisation's data, including amounts. Owners and admins can also manage members and settings.
+- **Permissions:** every member sees all of the organisation's data, including amounts, and can manage clients, jobs and time. Owners and admins can also change business settings and manage the team. Members see settings read-only.
+- **Team rules** (`lib/domain/team.ts`): only owners can create or change owners (so an admin can't promote themselves and remove the owner); nobody can deactivate themselves; there must always be at least one active owner. Emails are unique within an organisation (they'll be the login).
+- **Members are deactivated, never deleted**, so their name stays on the time they logged. Deactivated members can't be selected (or, from Stage 9, sign in), but their time stays in reports. A running timer is left alone rather than discarded.
+- **Changing settings never re-prices saved time:** entries keep their snapshot rate and hours per day. GST, however, is worked out when totals are shown, so changing GST registration or rate also changes totals for past periods. (Invoices, if added later, should store their GST.)
 
 ## Code organisation
 
@@ -55,7 +58,7 @@ src/
 ├── components/
 │   ├── ui/         Generic building blocks (Button, Input, Card…)
 │   ├── layout/     Sidebar, mobile nav, page header
-│   └── <feature>/  clients/, jobs/, time/
+│   └── <feature>/  clients/, jobs/, time/, dashboard/, settings/
 ├── lib/
 │   ├── domain/     Pure business logic + tests. No React, no database imports.
 │   ├── data/       Repository interfaces + implementations (sample now, Supabase later)
@@ -65,7 +68,11 @@ src/
 
 **Repository pattern:** pages and Server Actions call `repo` from `lib/data` (e.g. `repo.clients.list(orgId)`), never the data source directly. Every method takes an `organisationId`. Interfaces live in `lib/data/repositories.ts`. Moving from sample data to Supabase means adding a new implementation and changing one line in `lib/data/index.ts`.
 
-**Data flow:** Server Components read data, Server Actions change it, and Client Components are used only for interactivity (forms, the timer). Each Server Action: (1) identifies the caller with `getCurrentMember()`, (2) validates input with Zod, (3) scopes the change to the caller's organisation, then (4) returns field errors (`FormState`) or redirects. Forms use React's `useActionState`.
+**Data flow:** Server Components read data, Server Actions change it, and Client Components are used only for interactivity (forms, the timer). Each Server Action: (1) identifies the caller with `getCurrentMember()`, (2) checks permission where the action is restricted (settings and team), (3) validates input with Zod, (4) scopes the change to the caller's organisation, then (5) returns field errors (`FormState`) or redirects. Forms use React's `useActionState`. Hiding a button in a page is only a courtesy; the check inside the action is what protects the data.
+
+**Forms after a failed save:** React resets a form after its action runs, so actions return the typed `values` to refill it. A `<select>` resets to the option it was first rendered with, so the shared `Select` component is keyed on its `defaultValue` to pick up the returned value.
+
+**Redirects and the layout:** a `redirect()` from an action renders the new page but not the shared layout. Actions that change something shown in the layout (members, in the "Viewing as" switcher) call `revalidatePath("/", "layout")` first. Actions that stay on the page call `refresh()`, which re-renders the layout too.
 
 **Freshness, not caching:** data is read fresh on every request (the repository's reads call `connection()`). We deliberately don't use `"use cache"` for business data: on Cloudflare each isolate would hold its own cache, so teammates could see stale numbers. We can revisit this for specific slow queries later.
 
@@ -88,6 +95,6 @@ src/
 5. ✅ Jobs (list with filters, view, create, edit; billing types, rates, budgets)
 6. ✅ Time tracking (time log with filters, manual entry with live preview, server-side timer, edit/delete)
 7. ✅ Dashboard & reports (week/month dashboard with chart and budgets, reports by client/job/member, CSV export)
-8. Team & settings
+8. ✅ Team & settings (business settings, team management with roles, permission checks in pages and actions)
 9. Supabase (schema, auth, row-level security, swap repository)
 10. Deploy to Cloudflare

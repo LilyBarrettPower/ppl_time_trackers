@@ -306,3 +306,51 @@ describe("timers", () => {
     expect(await repo.timers.get(ORG, "mem_sam" as MemberId)).toBeNull();
   });
 });
+
+describe("organisation settings", () => {
+  it("updates settings for its own organisation only", async () => {
+    const before = await repo.organisations.get(ORG);
+    const input = { ...before!, name: "Renamed Ltd", hoursPerDay: 7.5 };
+    expect(await repo.organisations.update(OTHER_ORG, input)).toBeNull();
+    const updated = await repo.organisations.update(ORG, input);
+    expect(updated?.name).toBe("Renamed Ltd");
+    expect((await repo.organisations.get(ORG))?.hoursPerDay).toBe(7.5);
+  });
+});
+
+describe("members", () => {
+  const ALEX = "mem_alex" as MemberId;
+
+  it("lists members sorted by name, scoped to the organisation", async () => {
+    const names = (await repo.members.list(ORG)).map((m) => m.name);
+    expect(names).toEqual(["Alex Morgan", "Sam Taylor"]);
+    expect(await repo.members.list(OTHER_ORG)).toEqual([]);
+  });
+
+  it("creates active members", async () => {
+    const created = await repo.members.create(ORG, {
+      name: "Riley Chen",
+      email: "riley@example.com",
+      role: "admin",
+    });
+    expect(created).toMatchObject({ id: "new_1", active: true, role: "admin" });
+    expect(await repo.members.get(ORG, created.id)).toEqual(created);
+  });
+
+  it("updates and deactivates within the organisation only", async () => {
+    const input = {
+      name: "Alex M",
+      email: "alex@example.com",
+      role: "owner" as const,
+    };
+    expect(await repo.members.update(OTHER_ORG, ALEX, input)).toBeNull();
+    expect((await repo.members.update(ORG, ALEX, input))?.name).toBe("Alex M");
+
+    expect(await repo.members.setActive(OTHER_ORG, ALEX, false)).toBeNull();
+    expect((await repo.members.setActive(ORG, ALEX, false))?.active).toBe(
+      false,
+    );
+    // Deactivated members are still listed: their time stays in reports.
+    expect((await repo.members.list(ORG)).map((m) => m.id)).toContain(ALEX);
+  });
+});

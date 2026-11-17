@@ -86,9 +86,21 @@ export function Checkbox({
   );
 }
 
+/**
+ * Why the `key`? After a form action, React resets the form, and a
+ * <select> resets to the option it was FIRST rendered with, ignoring a
+ * newer defaultValue. So after a failed save, a role you'd changed to
+ * "Admin" would jump back to "Member". Keying on defaultValue gives the
+ * select a fresh start whenever its default changes, so it shows the
+ * value the server sent back.
+ */
 export function Select({ className, ...props }: ComponentProps<"select">) {
   return (
-    <select className={cn(controlStyles, "h-10 pr-8", className)} {...props} />
+    <select
+      key={String(props.defaultValue)}
+      className={cn(controlStyles, "h-10 pr-8", className)}
+      {...props}
+    />
   );
 }
 

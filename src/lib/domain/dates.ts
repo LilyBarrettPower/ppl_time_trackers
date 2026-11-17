@@ -187,3 +187,22 @@ export function resolveDateRange(
   const range = rangeFor(preset, today);
   return { preset, from: range?.from ?? null, to: range?.to ?? null };
 }
+
+/**
+ * True for a real IANA time zone name like "Pacific/Auckland".
+ * Asking Intl to use it is the reliable test: it throws for unknown zones.
+ */
+export function isValidTimeZone(zone: string): boolean {
+  if (!zone) return false;
+  try {
+    new Intl.DateTimeFormat("en", { timeZone: zone });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Every time zone the runtime knows, for a picker. */
+export function listTimeZones(): string[] {
+  return Intl.supportedValuesOf("timeZone");
+}
