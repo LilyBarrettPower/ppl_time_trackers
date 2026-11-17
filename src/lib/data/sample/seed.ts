@@ -19,6 +19,7 @@ import type {
   MemberId,
   Organisation,
   OrganisationId,
+  RunningTimer,
   TimeEntry,
   TimeEntryId,
   TimeOfDay,
@@ -30,6 +31,8 @@ export interface SampleDataset {
   clients: Client[];
   jobs: Job[];
   timeEntries: TimeEntry[];
+  /** Running timers (none to begin with). */
+  timers: RunningTimer[];
 }
 
 const CREATED = "2026-11-01T00:00:00.000Z";
@@ -44,6 +47,7 @@ const organisation: Organisation = {
   gstRegistered: true,
   gstRateBps: 1500,
   hoursPerDay: 8,
+  timezone: "Pacific/Auckland",
   defaultHourlyRateCents: 9500, // $95/hr
   defaultDayRateCents: 70000, // $700/day
   createdAt: CREATED,
@@ -263,6 +267,7 @@ const dataset: SampleDataset = {
   clients,
   jobs,
   timeEntries,
+  timers: [],
 };
 
 /**

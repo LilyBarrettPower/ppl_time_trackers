@@ -70,6 +70,11 @@ export interface Organisation {
   gstRateBps: BasisPoints;
   /** Used to convert logged hours into days for day-rate jobs. */
   hoursPerDay: number;
+  /**
+   * IANA time zone, e.g. "Pacific/Auckland". Decides what "today" means
+   * and the local times recorded by timers (servers often run in UTC).
+   */
+  timezone: string;
   defaultHourlyRateCents: Cents | null;
   defaultDayRateCents: Cents | null;
   createdAt: ISODateTime;
@@ -155,4 +160,19 @@ export interface TimeEntry {
 
   createdAt: ISODateTime;
   updatedAt: ISODateTime;
+}
+
+/**
+ * A timer someone has started but not yet stopped. At most one per member.
+ *
+ * Only the start moment is stored; the browser works out the elapsed time.
+ * Keeping it on the server means it survives closing the browser and can
+ * be stopped from a different device.
+ */
+export interface RunningTimer {
+  organisationId: OrganisationId;
+  memberId: MemberId;
+  jobId: JobId;
+  description: string;
+  startedAt: ISODateTime;
 }

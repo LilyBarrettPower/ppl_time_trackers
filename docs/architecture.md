@@ -16,13 +16,14 @@ Organisation ──< Member
      └──< Client ──< Job ──< TimeEntry >── Member
 ```
 
-| Entity       | Key fields                                                                                                      |
-| ------------ | --------------------------------------------------------------------------------------------------------------- |
-| Organisation | name, currency (NZD), gstRegistered, gstRateBps (1500), hoursPerDay (8), defaultHourlyRate, defaultDayRate      |
-| Member       | name, email, role (`owner` / `admin` / `member`), active                                                        |
-| Client       | name, contact details, currency, gstApplies, defaultHourlyRate, defaultDayRate, archived                        |
-| Job          | client, name, status, **billingType** (`hourly` / `day` / `fixed`), hourlyRate?, dayRate?, fixedPrice?, budget? |
-| TimeEntry    | job, member, date, start/end or durationMinutes, description, billable, **snapshot of billingType + rate**      |
+| Entity       | Key fields                                                                                                                              |
+| ------------ | --------------------------------------------------------------------------------------------------------------------------------------- |
+| Organisation | name, currency (NZD), gstRegistered, gstRateBps (1500), hoursPerDay (8), timezone (Pacific/Auckland), defaultHourlyRate, defaultDayRate |
+| RunningTimer | member (one each), job, description, startedAt                                                                                          |
+| Member       | name, email, role (`owner` / `admin` / `member`), active                                                                                |
+| Client       | name, contact details, currency, gstApplies, defaultHourlyRate, defaultDayRate, archived                                                |
+| Job          | client, name, status, **billingType** (`hourly` / `day` / `fixed`), hourlyRate?, dayRate?, fixedPrice?, budget?                         |
+| TimeEntry    | job, member, date, start/end or durationMinutes, description, billable, **snapshot of billingType + rate**                              |
 
 ## Business rules
 
@@ -38,6 +39,9 @@ Organisation ──< Member
   - Fixed: the fixed price. Time is still tracked, which gives an _effective hourly rate_.
 - **Rate fallback:** time entry override → job rate → client default → organisation default.
 - **Rate snapshot:** each time entry stores the rate and billing type in effect when it was saved, so later rate changes never alter past amounts.
+- **Editing entries never silently re-prices them** (`snapshotForSave`). Keeping the same job keeps the saved rate and billing type. Moving to a different job, or clearing the rate field, works the rate out again.
+- **Timers** are stored on the server (one per member: job, description, start moment). The browser only displays the elapsed time, so a timer survives closing the browser and can be stopped from another device. Starting a new timer saves the running one. Stopping truncates to whole minutes (minimum 1). Timers over 24 hours aren't saved automatically.
+- **Time zones:** "today", date ranges and timer times use the organisation's `timezone`, never the server's (Cloudflare runs in UTC).
 - **Permissions:** every member sees all of the organisation's data, including amounts. Owners and admins can also manage members and settings.
 
 ## Code organisation
@@ -75,7 +79,7 @@ src/
 3. ✅ App shell, UI components, "Viewing as" member switcher
 4. ✅ Clients (repository layer, list/view/create/edit/archive)
 5. ✅ Jobs (list with filters, view, create, edit; billing types, rates, budgets)
-6. Time tracking (manual entry + timer)
+6. ✅ Time tracking (time log with filters, manual entry with live preview, server-side timer, edit/delete)
 7. Dashboard & reports
 8. Team & settings
 9. Supabase (schema, auth, row-level security, swap repository)

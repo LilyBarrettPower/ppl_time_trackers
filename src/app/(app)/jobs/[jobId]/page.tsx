@@ -1,4 +1,11 @@
-import { Clock, DollarSign, Gauge, Pencil, PiggyBank } from "lucide-react";
+import {
+  Clock,
+  DollarSign,
+  Gauge,
+  Pencil,
+  PiggyBank,
+  Plus,
+} from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -14,6 +21,7 @@ import { ButtonLink } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { GstTotalsTable } from "@/components/ui/gst-totals";
 import { StatCard } from "@/components/ui/stat-card";
+import { StartTimerButton } from "@/components/time/timer-controls";
 import { TimeEntryRow } from "@/components/time/time-entry-row";
 import { repo } from "@/lib/data";
 import { summariseJob } from "@/lib/domain/billing";
@@ -79,10 +87,21 @@ export default async function JobPage({ params }: PageProps<"/jobs/[jobId]">) {
           </span>
         }
         actions={
-          <ButtonLink href={`/jobs/${job.id}/edit`} variant="secondary">
-            <Pencil className="size-4" aria-hidden />
-            Edit
-          </ButtonLink>
+          <div className="flex flex-wrap gap-2">
+            <ButtonLink href={`/jobs/${job.id}/edit`} variant="secondary">
+              <Pencil className="size-4" aria-hidden />
+              Edit
+            </ButtonLink>
+            {job.status !== "completed" && !client.archived && (
+              <>
+                <StartTimerButton jobId={job.id} />
+                <ButtonLink href={`/time/new?job=${job.id}`}>
+                  <Plus className="size-4" aria-hidden />
+                  Log time
+                </ButtonLink>
+              </>
+            )}
+          </div>
         }
       />
 
@@ -142,7 +161,7 @@ export default async function JobPage({ params }: PageProps<"/jobs/[jobId]">) {
             />
             {entries.length === 0 ? (
               <CardContent className="text-sm text-muted">
-                No time logged yet. Logging time arrives in Stage 6.
+                No time logged yet.
               </CardContent>
             ) : (
               <ul className="divide-y divide-border">
@@ -152,6 +171,7 @@ export default async function JobPage({ params }: PageProps<"/jobs/[jobId]">) {
                     entry={entry}
                     memberName={memberName.get(entry.memberId) ?? "Unknown"}
                     currency={client.currency}
+                    href={`/time/${entry.id}/edit`}
                   />
                 ))}
               </ul>

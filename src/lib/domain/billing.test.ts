@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
+import type { JobId } from "@/types/domain";
 import {
   buildEntrySnapshot,
   calculateEntryAmount,
   calculateJobAmount,
   effectiveHourlyRate,
   resolveRate,
+  snapshotForSave,
   summariseJob,
   type BillableEntry,
   type RateContext,
@@ -256,5 +258,84 @@ describe("summariseJob", () => {
     expect(summariseJob(job, [hourly(120, 10000)]).budgetRemainingCents).toBe(
       -10000,
     );
+  });
+});
+
+const JOB_A = "job_a" as JobId;
+const JOB_B = "job_b" as JobId;
+
+describe("snapshotForSave (editing never silently re-prices)", () => {
+  const client = { defaultHourlyRateCents: 14000, defaultDayRateCents: 85000 };
+  // The job has since changed from hourly to day rate.
+  const job = {
+    billingType: "day" as const,
+    hourlyRateCents: null,
+    dayRateCents: 90000,
+  };
+  const existing = {
+    jobId: JOB_A,
+    billingType: "hourly" as const,
+    hoursPerDay: null,
+  };
+
+  it("new entry: resolves from the job", () => {
+    expect(
+      snapshotForSave({ job, client, organisation, jobId: JOB_A }),
+    ).toEqual({
+      billingType: "day",
+      rateCents: 90000,
+      hoursPerDay: 8,
+    });
+  });
+
+  it("same job with the saved rate kept: original billing type and rate stay", () => {
+    expect(
+      snapshotForSave({
+        job,
+        client,
+        organisation,
+        jobId: JOB_A,
+        existing,
+        overrideCents: 16000,
+      }),
+    ).toEqual({ billingType: "hourly", rateCents: 16000, hoursPerDay: null });
+  });
+
+  it("same job with the rate cleared: uses the job's current rate", () => {
+    expect(
+      snapshotForSave({
+        job,
+        client,
+        organisation,
+        jobId: JOB_A,
+        existing,
+        overrideCents: null,
+      }),
+    ).toMatchObject({ billingType: "day", rateCents: 90000 });
+  });
+
+  it("moved to another job: resolves afresh, using any rate given", () => {
+    expect(
+      snapshotForSave({
+        job,
+        client,
+        organisation,
+        jobId: JOB_B,
+        existing,
+        overrideCents: 95000,
+      }),
+    ).toEqual({ billingType: "day", rateCents: 95000, hoursPerDay: 8 });
+  });
+
+  it("fixed-price entries on the same job stay fixed", () => {
+    expect(
+      snapshotForSave({
+        job: hourlyJob(16000),
+        client,
+        organisation,
+        jobId: JOB_A,
+        existing: { jobId: JOB_A, billingType: "fixed", hoursPerDay: null },
+      }),
+    ).toEqual({ billingType: "fixed", rateCents: null, hoursPerDay: null });
   });
 });

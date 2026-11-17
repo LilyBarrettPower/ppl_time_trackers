@@ -13,8 +13,16 @@ import type {
   Job,
   JobId,
   OrganisationId,
+  RunningTimer,
+  TimeEntry,
+  TimeEntryId,
 } from "@/types/domain";
-import type { ClientInput, JobInput, Repositories } from "../repositories";
+import type {
+  ClientInput,
+  JobInput,
+  Repositories,
+  TimeEntryInput,
+} from "../repositories";
 import type { SampleDataset } from "./seed";
 
 export interface SampleRepositoryOptions {
@@ -48,6 +56,9 @@ export function createSampleRepositories(
 
   const findJob = (orgId: OrganisationId, id: JobId) =>
     store.jobs.find((j) => j.id === id && j.organisationId === orgId);
+
+  const findEntry = (orgId: OrganisationId, id: TimeEntryId) =>
+    store.timeEntries.find((e) => e.id === id && e.organisationId === orgId);
 
   return {
     organisations: {
@@ -157,19 +168,83 @@ export function createSampleRepositories(
     },
 
     timeEntries: {
-      async list(orgId, { jobIds } = {}) {
+      async list(orgId, { jobIds, memberId, from, to } = {}) {
         await beforeRead();
         const wanted = jobIds ? new Set(jobIds) : null;
         return copy(
           store.timeEntries
             .filter(inOrg(orgId))
             .filter((e) => !wanted || wanted.has(e.jobId))
+            .filter((e) => !memberId || e.memberId === memberId)
+            // ISO dates compare correctly as plain strings.
+            .filter((e) => (!from || e.date >= from) && (!to || e.date <= to))
             // Newest first, the order people usually want to see.
             .sort(
               (a, b) =>
                 b.date.localeCompare(a.date) ||
                 b.createdAt.localeCompare(a.createdAt),
             ),
+        );
+      },
+
+      async get(orgId, id) {
+        await beforeRead();
+        const entry = findEntry(orgId, id);
+        return entry ? copy(entry) : null;
+      },
+
+      async create(orgId, input: TimeEntryInput) {
+        const timestamp = now().toISOString();
+        const entry: TimeEntry = {
+          ...input,
+          id: newId() as TimeEntryId,
+          organisationId: orgId,
+          createdAt: timestamp,
+          updatedAt: timestamp,
+        };
+        store.timeEntries.push(entry);
+        return copy(entry);
+      },
+
+      async update(orgId, id, input) {
+        const entry = findEntry(orgId, id);
+        if (!entry) return null;
+        Object.assign(entry, input, { updatedAt: now().toISOString() });
+        return copy(entry);
+      },
+
+      async delete(orgId, id) {
+        const index = store.timeEntries.findIndex(
+          (e) => e.id === id && e.organisationId === orgId,
+        );
+        if (index === -1) return false;
+        store.timeEntries.splice(index, 1);
+        return true;
+      },
+    },
+
+    timers: {
+      async get(orgId, memberId) {
+        await beforeRead();
+        const timer = store.timers.find(
+          (t) => t.organisationId === orgId && t.memberId === memberId,
+        );
+        return timer ? copy(timer) : null;
+      },
+
+      async start(orgId, input) {
+        // One timer per member: replace any existing one.
+        store.timers = store.timers.filter(
+          (t) => !(t.organisationId === orgId && t.memberId === input.memberId),
+        );
+        const timer: RunningTimer = { ...input, organisationId: orgId };
+        store.timers.push(timer);
+        return copy(timer);
+      },
+
+      async clear(orgId, memberId) {
+        store.timers = store.timers.filter(
+          (t) => !(t.organisationId === orgId && t.memberId === memberId),
         );
       },
     },

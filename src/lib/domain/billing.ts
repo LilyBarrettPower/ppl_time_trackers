@@ -3,6 +3,7 @@ import type {
   Cents,
   Client,
   Job,
+  JobId,
   Minutes,
   Organisation,
   TimeEntry,
@@ -181,4 +182,35 @@ export function summariseJob(
     budgetRemainingCents:
       job.budgetCents === null ? null : job.budgetCents - amountCents,
   };
+}
+
+/**
+ * The snapshot to store when a time entry is saved (created or edited).
+ *
+ * Editing must never silently re-price old work:
+ *  - New entry, or moved to a different job → resolve the rate afresh.
+ *  - Same job with a rate given (the edit form pre-fills the saved rate)
+ *    → keep that rate and the billing type it was logged under.
+ *  - Same job with the rate cleared → use the job's current rate.
+ */
+export function snapshotForSave(
+  context: RateContext & {
+    jobId: JobId;
+    existing?: Pick<TimeEntry, "jobId" | "billingType" | "hoursPerDay"> | null;
+  },
+): EntrySnapshot {
+  const { existing, jobId, overrideCents = null } = context;
+  const sameJob = existing != null && existing.jobId === jobId;
+
+  if (sameJob && overrideCents !== null && existing.billingType !== "fixed") {
+    return {
+      billingType: existing.billingType,
+      rateCents: overrideCents,
+      hoursPerDay: existing.hoursPerDay,
+    };
+  }
+  if (sameJob && existing.billingType === "fixed") {
+    return { billingType: "fixed", rateCents: null, hoursPerDay: null };
+  }
+  return buildEntrySnapshot(context);
 }

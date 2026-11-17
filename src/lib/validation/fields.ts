@@ -88,10 +88,15 @@ export const isoDate = z
     );
   }, "That date doesn't exist");
 
-/** Optional "HH:MM" time: empty input becomes null. */
+/**
+ * Optional "HH:MM" time: empty input becomes null. A missing field counts
+ * as empty, because browsers don't submit disabled inputs at all.
+ */
 export const optionalTimeOfDay = z
   .string()
   .trim()
+  .optional()
+  .default("")
   .refine(
     (v) => v === "" || parseTimeOfDay(v) !== null,
     "Enter a time like 09:30",
@@ -105,9 +110,17 @@ export const currencyCode = z
   .toUpperCase()
   .regex(/^[A-Z]{3}$/, "Use a 3-letter currency code, e.g. NZD");
 
-/** A non-empty ID string, cast to a branded ID type. */
+/**
+ * A non-empty ID string, cast to a branded ID type.
+ *
+ * A missing value counts as empty: a <select> whose chosen option is a
+ * disabled placeholder ("Choose a job…") isn't submitted at all, and we
+ * want the friendly message rather than Zod's "expected string".
+ */
 export const idOf = <T extends string>(label: string) =>
   z
     .string()
-    .min(1, `Choose a ${label}`)
+    .optional()
+    .default("")
+    .refine((v) => v.length > 0, `Choose a ${label}`)
     .transform((v) => v as T);

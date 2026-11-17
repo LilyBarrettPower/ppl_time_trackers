@@ -14,11 +14,15 @@ import type {
   ClientId,
   Job,
   JobId,
+  ISODate,
   JobStatus,
   Member,
+  MemberId,
   Organisation,
   OrganisationId,
+  RunningTimer,
   TimeEntry,
+  TimeEntryId,
 } from "@/types/domain";
 
 /** The fields a person can set on a client. The rest are managed by the system. */
@@ -89,12 +93,45 @@ export interface JobRepository {
   ): Promise<Job | null>;
 }
 
-// Read-only for now; create/update arrive in Stage 6.
+/**
+ * Everything stored on a time entry except system fields. Includes the
+ * billing snapshot, which the caller works out with buildEntrySnapshot.
+ */
+export type TimeEntryInput = Omit<
+  TimeEntry,
+  "id" | "organisationId" | "createdAt" | "updatedAt"
+>;
+
+export interface TimeEntryFilter {
+  jobIds?: readonly JobId[];
+  memberId?: MemberId;
+  /** Inclusive date range, "YYYY-MM-DD". */
+  from?: ISODate;
+  to?: ISODate;
+}
+
 export interface TimeEntryRepository {
-  list(
+  /** Newest first. */
+  list(orgId: OrganisationId, filter?: TimeEntryFilter): Promise<TimeEntry[]>;
+  get(orgId: OrganisationId, id: TimeEntryId): Promise<TimeEntry | null>;
+  create(orgId: OrganisationId, input: TimeEntryInput): Promise<TimeEntry>;
+  update(
     orgId: OrganisationId,
-    options?: { jobIds?: readonly JobId[] },
-  ): Promise<TimeEntry[]>;
+    id: TimeEntryId,
+    input: TimeEntryInput,
+  ): Promise<TimeEntry | null>;
+  /** Returns false if there was nothing to delete. */
+  delete(orgId: OrganisationId, id: TimeEntryId): Promise<boolean>;
+}
+
+export interface TimerRepository {
+  get(orgId: OrganisationId, memberId: MemberId): Promise<RunningTimer | null>;
+  /** Starts a timer, replacing any the member already has. */
+  start(
+    orgId: OrganisationId,
+    timer: Omit<RunningTimer, "organisationId">,
+  ): Promise<RunningTimer>;
+  clear(orgId: OrganisationId, memberId: MemberId): Promise<void>;
 }
 
 export interface OrganisationRepository {
@@ -111,4 +148,5 @@ export interface Repositories {
   clients: ClientRepository;
   jobs: JobRepository;
   timeEntries: TimeEntryRepository;
+  timers: TimerRepository;
 }

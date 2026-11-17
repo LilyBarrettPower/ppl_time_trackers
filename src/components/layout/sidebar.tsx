@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { TimerIndicator } from "@/components/time/timer-indicator";
 import { AppLogo } from "./app-logo";
 import { MemberSwitcher } from "./member-switcher";
 import { SidebarNav, SidebarNavView } from "./sidebar-nav";
@@ -15,6 +16,7 @@ export function Sidebar() {
         <SidebarNav />
       </Suspense>
       <div className="mt-auto">
+        <TimerIndicator variant="sidebar" />
         <MemberSwitcher />
       </div>
     </aside>

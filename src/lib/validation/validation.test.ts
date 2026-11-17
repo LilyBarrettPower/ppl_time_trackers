@@ -150,6 +150,29 @@ describe("timeEntrySchema", () => {
     ).toBe(90);
   });
 
+  it("treats missing (disabled) fields as empty", () => {
+    // Browsers don't submit disabled inputs, so these keys can be absent.
+    const { startTime, endTime, ...withoutTimes } = base;
+    void startTime;
+    void endTime;
+    const entry = timeEntrySchema.parse({ ...withoutTimes, duration: "2" });
+    expect(entry).toMatchObject({
+      startTime: null,
+      endTime: null,
+      durationMinutes: 120,
+    });
+
+    const { duration, ...withoutDuration } = base;
+    void duration;
+    expect(
+      timeEntrySchema.parse({
+        ...withoutDuration,
+        startTime: "09:00",
+        endTime: "10:15",
+      }).durationMinutes,
+    ).toBe(75);
+  });
+
   it("requires both start and end if either is given", () => {
     const result = timeEntrySchema.safeParse({ ...base, startTime: "09:00" });
     expect(errorFor(result, "endTime")).toBe(
@@ -160,6 +183,35 @@ describe("timeEntrySchema", () => {
   it("requires a duration when no times are given", () => {
     const result = timeEntrySchema.safeParse(base);
     expect(errorFor(result, "duration")).toMatch(/Enter a duration/);
+  });
+
+  it("gives a friendly error when the job isn't submitted at all", () => {
+    // A disabled placeholder <option> means the field is missing entirely.
+    const { jobId, ...withoutJob } = base;
+    void jobId;
+    const result = timeEntrySchema.safeParse({ ...withoutJob, duration: "1" });
+    expect(errorFor(result, "jobId")).toBe("Choose a job");
+  });
+
+  it("reports timing errors alongside other field errors", () => {
+    // Zod normally skips whole-form checks once a field fails; we don't.
+    const result = timeEntrySchema.safeParse({ ...base, jobId: "" });
+    expect(errorFor(result, "jobId")).toBe("Choose a job");
+    expect(errorFor(result, "duration")).toMatch(/Enter a duration/);
+  });
+
+  it("doesn't double-report a time that's already invalid", () => {
+    const result = timeEntrySchema.safeParse({
+      ...base,
+      startTime: "9am",
+      endTime: "10:00",
+    });
+    const startErrors = result.error!.issues.filter(
+      (i) => i.path[0] === "startTime",
+    );
+    expect(startErrors.map((i) => i.message)).toEqual([
+      "Enter a time like 09:30",
+    ]);
   });
 
   it("rejects zero and over-24-hour durations", () => {

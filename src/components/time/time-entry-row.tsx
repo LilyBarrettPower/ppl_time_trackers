@@ -1,3 +1,5 @@
+import { ChevronRight } from "lucide-react";
+import Link from "next/link";
 import { BillingTypeBadge } from "@/components/jobs/billing-type-badge";
 import { Avatar } from "@/components/layout/avatar";
 import { Badge } from "@/components/ui/badge";
@@ -7,22 +9,28 @@ import type { CurrencyCode, TimeEntry } from "@/types/domain";
 
 /**
  * One time entry in a list: description, context, who/when, duration and
- * amount. Used on the dashboard and job pages (and the time log in Stage 6).
+ * amount. Used on the dashboard, job pages and the time log. Pass `href`
+ * to make the whole row a link (e.g. to edit the entry).
  */
 export function TimeEntryRow({
   entry,
   context,
   memberName,
   currency = "NZD",
+  showDate = true,
+  href,
 }: {
   entry: TimeEntry;
   /** Extra line under the description, e.g. "Job · Client". */
   context?: string;
   memberName: string;
   currency?: CurrencyCode;
+  /** Hide the date when rows are already grouped under a date heading. */
+  showDate?: boolean;
+  href?: string;
 }) {
-  return (
-    <li className="flex items-center gap-3 px-4 py-3 sm:px-5">
+  const content = (
+    <>
       <Avatar name={memberName} className="hidden sm:inline-flex" />
       <div className="min-w-0 flex-1">
         {/* Descriptions are optional, so show a quiet placeholder. */}
@@ -35,10 +43,15 @@ export function TimeEntryRow({
         </p>
         {context && <p className="truncate text-sm text-muted">{context}</p>}
         <p className="mt-0.5 text-xs text-muted">
-          {formatDate(entry.date)} · {memberName}
-          {entry.startTime &&
-            entry.endTime &&
-            ` · ${entry.startTime}–${entry.endTime}`}
+          {[
+            showDate && formatDate(entry.date),
+            memberName,
+            entry.startTime &&
+              entry.endTime &&
+              `${entry.startTime}–${entry.endTime}`,
+          ]
+            .filter(Boolean)
+            .join(" · ")}
         </p>
       </div>
       <div className="shrink-0 text-right">
@@ -57,6 +70,24 @@ export function TimeEntryRow({
           )}
         </div>
       </div>
+    </>
+  );
+
+  return (
+    <li>
+      {href ? (
+        <Link
+          href={href}
+          className="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-subtle sm:px-5"
+        >
+          {content}
+          <ChevronRight className="size-4 shrink-0 text-muted" aria-hidden />
+        </Link>
+      ) : (
+        <div className="flex items-center gap-3 px-4 py-3 sm:px-5">
+          {content}
+        </div>
+      )}
     </li>
   );
 }

@@ -2,7 +2,6 @@ import { Briefcase, ChevronRight, Plus } from "lucide-react";
 import Link from "next/link";
 import { BillingTypeBadge } from "@/components/jobs/billing-type-badge";
 import { JobBudget } from "@/components/jobs/job-budget";
-import { JobClientFilter } from "@/components/jobs/job-client-filter";
 import { JobRate } from "@/components/jobs/job-rate";
 import { JobStatusBadge } from "@/components/jobs/job-status-badge";
 import { PageHeader } from "@/components/layout/page-header";
@@ -10,6 +9,7 @@ import { ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { FilterTabs } from "@/components/ui/filter-tabs";
+import { SelectFilter } from "@/components/ui/select-filter";
 import { repo } from "@/lib/data";
 import { summariseJob } from "@/lib/domain/billing";
 import { groupBy } from "@/lib/domain/reporting";
@@ -88,10 +88,16 @@ export default async function JobsPage({ searchParams }: PageProps<"/jobs">) {
             active: status === tab.value,
           }))}
         />
-        <JobClientFilter
-          clients={activeClients}
+        <SelectFilter
+          action="/jobs"
+          name="client"
+          label="Filter by client"
           selected={clientFilter}
-          status={status}
+          keep={status === "active" ? {} : { status }}
+          options={[
+            { value: "", label: "All clients" },
+            ...activeClients.map((c) => ({ value: c.id, label: c.name })),
+          ]}
         />
       </div>
 

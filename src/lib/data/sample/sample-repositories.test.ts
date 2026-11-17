@@ -1,6 +1,17 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import type { ClientId, JobId, OrganisationId } from "@/types/domain";
-import type { ClientInput, JobInput, Repositories } from "../repositories";
+import type {
+  ClientId,
+  JobId,
+  MemberId,
+  OrganisationId,
+  TimeEntryId,
+} from "@/types/domain";
+import type {
+  ClientInput,
+  JobInput,
+  Repositories,
+  TimeEntryInput,
+} from "../repositories";
 import { createSampleRepositories } from "./sample-repositories";
 import { createSampleData } from "./seed";
 
@@ -199,5 +210,99 @@ describe("jobs", () => {
       await repo.jobs.update(OTHER_ORG, "job_portal" as JobId, jobInput),
     ).toBeNull();
     expect(await repo.jobs.list(OTHER_ORG)).toEqual([]);
+  });
+});
+
+describe("time entries", () => {
+  const SAM = "mem_sam" as MemberId;
+  const entryInput: TimeEntryInput = {
+    jobId: "job_portal" as JobId,
+    memberId: SAM,
+    date: "2026-11-17",
+    startTime: null,
+    endTime: null,
+    durationMinutes: 60,
+    description: "",
+    billable: true,
+    billingType: "hourly",
+    rateCents: 16000,
+    hoursPerDay: null,
+  };
+
+  it("filters by member and inclusive date range", async () => {
+    const sams = await repo.timeEntries.list(ORG, { memberId: SAM });
+    expect(sams.every((e) => e.memberId === SAM)).toBe(true);
+
+    const week = await repo.timeEntries.list(ORG, {
+      from: "2026-11-09",
+      to: "2026-11-15",
+    });
+    expect(week.map((e) => e.date).sort()).toEqual([
+      "2026-11-09",
+      "2026-11-10",
+      "2026-11-11",
+      "2026-11-12",
+      "2026-11-13",
+    ]);
+  });
+
+  it("creates, updates and deletes an entry", async () => {
+    const created = await repo.timeEntries.create(ORG, entryInput);
+    expect(created).toMatchObject({
+      ...entryInput,
+      id: "new_1",
+      organisationId: ORG,
+    });
+
+    const updated = await repo.timeEntries.update(ORG, created.id, {
+      ...entryInput,
+      durationMinutes: 90,
+    });
+    expect(updated?.durationMinutes).toBe(90);
+
+    expect(await repo.timeEntries.delete(ORG, created.id)).toBe(true);
+    expect(await repo.timeEntries.get(ORG, created.id)).toBeNull();
+    expect(await repo.timeEntries.delete(ORG, created.id)).toBe(false);
+  });
+
+  it("keeps entries invisible to other organisations", async () => {
+    const id = "te_01" as TimeEntryId;
+    expect(await repo.timeEntries.get(OTHER_ORG, id)).toBeNull();
+    expect(await repo.timeEntries.update(OTHER_ORG, id, entryInput)).toBeNull();
+    expect(await repo.timeEntries.delete(OTHER_ORG, id)).toBe(false);
+    expect(await repo.timeEntries.get(ORG, id)).not.toBeNull();
+  });
+});
+
+describe("timers", () => {
+  const ALEX = "mem_alex" as MemberId;
+  const timer = {
+    memberId: ALEX,
+    jobId: "job_portal" as JobId,
+    description: "Coding",
+    startedAt: "2026-11-17T00:00:00.000Z",
+  };
+
+  it("starts, reads and clears a member's timer", async () => {
+    expect(await repo.timers.get(ORG, ALEX)).toBeNull();
+    await repo.timers.start(ORG, timer);
+    expect(await repo.timers.get(ORG, ALEX)).toEqual({
+      ...timer,
+      organisationId: ORG,
+    });
+    await repo.timers.clear(ORG, ALEX);
+    expect(await repo.timers.get(ORG, ALEX)).toBeNull();
+  });
+
+  it("allows only one timer per member (starting replaces)", async () => {
+    await repo.timers.start(ORG, timer);
+    await repo.timers.start(ORG, { ...timer, jobId: "job_support" as JobId });
+    expect((await repo.timers.get(ORG, ALEX))?.jobId).toBe("job_support");
+  });
+
+  it("keeps timers separate per organisation and member", async () => {
+    await repo.timers.start(ORG, timer);
+    expect(await repo.timers.get(OTHER_ORG, ALEX)).toBeNull();
+    expect(await repo.timers.get(ORG, "mem_sam" as MemberId)).toBeNull();
   });
 });

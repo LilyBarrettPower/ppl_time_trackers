@@ -1,7 +1,8 @@
-import { Briefcase, Clock, DollarSign, Receipt } from "lucide-react";
+import { Briefcase, Clock, DollarSign, Plus, Receipt } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
 import { TimeEntryRow } from "@/components/time/time-entry-row";
 import { Badge } from "@/components/ui/badge";
+import { ButtonLink } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { GstTotalsTable } from "@/components/ui/gst-totals";
 import { StatCard } from "@/components/ui/stat-card";
@@ -65,7 +66,15 @@ export default async function DashboardPage() {
       <PageHeader
         title="Dashboard"
         description={`Kia ora, ${firstName}. Here's where things stand.`}
-        actions={<Badge tone="warning">Sample data · all time</Badge>}
+        actions={
+          <div className="flex items-center gap-2">
+            <Badge tone="warning">Sample data · all time</Badge>
+            <ButtonLink href="/time/new">
+              <Plus className="size-4" aria-hidden />
+              Log time
+            </ButtonLink>
+          </div>
+        }
       />
 
       <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
@@ -112,6 +121,7 @@ export default async function DashboardPage() {
                   context={`${job.name} · ${client.name}`}
                   memberName={memberById.get(entry.memberId)?.name ?? "Unknown"}
                   currency={client.currency}
+                  href={`/time/${entry.id}/edit`}
                 />
               );
             })}
