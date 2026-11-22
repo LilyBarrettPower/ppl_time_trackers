@@ -8,6 +8,7 @@ import {
   resolveDateRange,
   startOfMonth,
   startOfWeek,
+  timerStoppedAt,
   timerToEntryTimes,
   todayIn,
   zonedParts,
@@ -134,6 +135,22 @@ describe("timerToEntryTimes", () => {
         NZ,
       ),
     ).toBeNull();
+  });
+});
+
+describe("timerStoppedAt", () => {
+  const started = new Date("2026-11-16T20:00:00Z");
+  const now = new Date("2026-11-16T21:10:00Z");
+
+  it("leaves out the time spent filling in the description", () => {
+    expect(timerStoppedAt(started, now, 10 * 60_000)).toEqual(
+      new Date("2026-11-16T21:00:00Z"),
+    );
+  });
+
+  it("never goes before the start or into the future", () => {
+    expect(timerStoppedAt(started, now, 5 * 60 * 60_000)).toEqual(started);
+    expect(timerStoppedAt(started, now, -60_000)).toEqual(now);
   });
 });
 

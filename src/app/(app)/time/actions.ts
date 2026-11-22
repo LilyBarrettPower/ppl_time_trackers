@@ -10,7 +10,7 @@ import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { repo } from "@/lib/data";
 import { buildEntrySnapshot, snapshotForSave } from "@/lib/domain/billing";
-import { timerToEntryTimes } from "@/lib/domain/dates";
+import { timerStoppedAt, timerToEntryTimes } from "@/lib/domain/dates";
 import { safeReturnPath } from "@/lib/safe-path";
 import { getCurrentMember } from "@/lib/session/current-member";
 import {
@@ -18,7 +18,7 @@ import {
   formDataToObject,
   type FormState,
 } from "@/lib/validation/form-state";
-import { timerStartSchema } from "@/lib/validation/timer";
+import { timerStartSchema, timerStopSchema } from "@/lib/validation/timer";
 import { timeEntrySchema } from "@/lib/validation/time-entry";
 import type {
   JobId,
@@ -141,6 +141,7 @@ export async function deleteTimeEntry(formData: FormData): Promise<void> {
 async function saveTimerAsEntry(
   member: Member,
   timer: RunningTimer,
+  details: { stoppedAt: Date; description: string; billable: boolean },
 ): Promise<boolean> {
   const orgId = member.organisationId;
   const context = await loadBillingContext(orgId, timer.jobId);
@@ -148,7 +149,7 @@ async function saveTimerAsEntry(
 
   const times = timerToEntryTimes(
     new Date(timer.startedAt),
-    new Date(),
+    details.stoppedAt,
     context.organisation.timezone,
   );
   if (!times) return false;
@@ -157,8 +158,8 @@ async function saveTimerAsEntry(
     jobId: timer.jobId,
     memberId: timer.memberId,
     ...times,
-    description: timer.description,
-    billable: true,
+    description: details.description,
+    billable: details.billable,
     ...buildEntrySnapshot(context),
   });
   return true;
@@ -178,37 +179,90 @@ export async function startTimer(
   const job = await repo.jobs.get(orgId, parsed.data.jobId);
   if (!job) return { errors: { jobId: "Choose a job" }, values };
 
-  // Switching tasks: save the timer that's already running first.
-  const running = await repo.timers.get(orgId, member.id);
-  if (running) await saveTimerAsEntry(member, running);
+  // The page asks what you worked on before switching jobs (see stopTimer).
+  // Getting here means it was out of date, e.g. a timer was started on
+  // another device. Update the page rather than replacing that timer.
+  if (await repo.timers.get(orgId, member.id)) {
+    refresh();
+    return {
+      message: "You already have a timer running. Stop it first.",
+      values,
+    };
+  }
 
   await repo.timers.start(orgId, {
     memberId: member.id,
     jobId: job.id,
-    description: parsed.data.description,
+    description: "",
     startedAt: new Date().toISOString(),
   });
   refresh();
   return {};
 }
 
-export async function stopTimer(): Promise<FormState> {
+/**
+ * Save the running timer, with the details typed after pressing Stop.
+ * When switching jobs, also starts a timer on the next job.
+ */
+export async function stopTimer(
+  _previous: FormState,
+  formData: FormData,
+): Promise<FormState> {
   const member = await getCurrentMember();
   const orgId = member.organisationId;
+  const values = formDataToObject(formData);
 
+  const parsed = timerStopSchema.safeParse(values);
+  if (!parsed.success) return { errors: fieldErrors(parsed.error), values };
+  const { startedAt, stoppedMsAgo, description, billable, startJobId } =
+    parsed.data;
+
+  // Check the next job before saving anything, so it's all or nothing.
+  if (startJobId && !(await repo.jobs.get(orgId, startJobId))) {
+    return { message: "The job you're starting no longer exists.", values };
+  }
+
+  // It may have been stopped, or swapped for another, on another device.
   const timer = await repo.timers.get(orgId, member.id);
-  if (timer) {
-    const saved = await saveTimerAsEntry(member, timer);
-    if (!saved) {
-      return {
-        message:
-          "This timer ran for over 24 hours, so it wasn't saved automatically. Discard it and log the time by hand.",
-      };
-    }
+  if (!timer || timer.startedAt !== startedAt) {
+    return {
+      message:
+        "This timer has already been stopped, maybe on another device. Check your time log before adding it again.",
+      values,
+    };
+  }
+
+  const stoppedAt = timerStoppedAt(
+    new Date(timer.startedAt),
+    new Date(),
+    stoppedMsAgo,
+  );
+  const saved = await saveTimerAsEntry(member, timer, {
+    stoppedAt,
+    description,
+    billable,
+  });
+  if (!saved) {
+    return {
+      message:
+        "This timer ran for over 24 hours, so it can't be saved. Discard it and log the time by hand.",
+      values,
+    };
+  }
+  if (startJobId) {
+    // Replaces the old timer, and starts from the moment you switched, so
+    // time spent on the description isn't lost between the two jobs.
+    await repo.timers.start(orgId, {
+      memberId: member.id,
+      jobId: startJobId,
+      description: "",
+      startedAt: stoppedAt.toISOString(),
+    });
+  } else {
     await repo.timers.clear(orgId, member.id);
   }
   refresh();
-  return {};
+  return { success: "Time saved." };
 }
 
 export async function discardTimer(): Promise<void> {

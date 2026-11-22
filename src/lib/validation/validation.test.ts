@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { clientSchema } from "./client";
 import { jobSchema } from "./job";
 import { timeEntrySchema } from "./time-entry";
+import { timerStopSchema } from "./timer";
 
 /** The message for one field, or undefined if that field is valid. */
 function errorFor(
@@ -239,5 +240,54 @@ describe("timeEntrySchema", () => {
       rateOverrideCents: "210",
     });
     expect(entry.rateOverrideCents).toBe(21000);
+  });
+});
+
+describe("timerStopSchema", () => {
+  const base = {
+    startedAt: "2026-11-16T20:00:00.000Z",
+    stoppedMsAgo: "4200",
+    description: "  Fixed the login page ",
+    billable: "on",
+  };
+
+  it("parses what was typed after stopping", () => {
+    expect(timerStopSchema.parse(base)).toEqual({
+      startedAt: "2026-11-16T20:00:00.000Z",
+      stoppedMsAgo: 4200,
+      description: "Fixed the login page",
+      billable: true,
+      startJobId: null,
+    });
+  });
+
+  it("accepts the job to switch to", () => {
+    expect(
+      timerStopSchema.parse({ ...base, startJobId: "job_1" }).startJobId,
+    ).toBe("job_1");
+  });
+
+  it("treats an unticked billable box as not billable", () => {
+    const { billable, ...unticked } = base;
+    void billable;
+    expect(timerStopSchema.parse(unticked).billable).toBe(false);
+  });
+
+  it("treats a missing or odd stop time as just now", () => {
+    for (const stoppedMsAgo of [undefined, "abc", "-5", "Infinity"]) {
+      expect(
+        timerStopSchema.parse({ ...base, stoppedMsAgo }).stoppedMsAgo,
+      ).toBe(0);
+    }
+  });
+
+  it("limits the description length", () => {
+    const result = timerStopSchema.safeParse({
+      ...base,
+      description: "x".repeat(1001),
+    });
+    expect(errorFor(result, "description")).toBe(
+      "Must be 1000 characters or fewer",
+    );
   });
 });

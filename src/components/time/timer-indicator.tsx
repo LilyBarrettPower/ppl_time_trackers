@@ -21,6 +21,7 @@ async function TimerIndicatorInner({
   const timer = await repo.timers.get(member.organisationId, member.id);
   if (!timer) return null;
   const job = await repo.jobs.get(member.organisationId, timer.jobId);
+  const jobName = job?.name ?? "Unknown job";
 
   return (
     <div
@@ -40,12 +41,17 @@ async function TimerIndicatorInner({
           startedAt={timer.startedAt}
           className="block text-sm font-semibold"
         />
-        <span className="block truncate text-xs text-muted">
-          {job?.name ?? "Unknown job"}
-        </span>
+        <span className="block truncate text-xs text-muted">{jobName}</span>
       </Link>
       <div className="flex shrink-0 flex-wrap justify-end">
-        <StopTimerButton size="sm" />
+        <StopTimerButton
+          size="sm"
+          timer={{
+            startedAt: timer.startedAt,
+            description: timer.description,
+            jobName,
+          }}
+        />
       </div>
     </div>
   );

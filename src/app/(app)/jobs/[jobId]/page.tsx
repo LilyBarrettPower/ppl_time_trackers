@@ -21,7 +21,10 @@ import { ButtonLink } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { GstTotalsTable } from "@/components/ui/gst-totals";
 import { StatCard } from "@/components/ui/stat-card";
-import { StartTimerButton } from "@/components/time/timer-controls";
+import {
+  StartTimerButton,
+  StopTimerButton,
+} from "@/components/time/timer-controls";
 import { TimeEntryRow } from "@/components/time/time-entry-row";
 import { repo } from "@/lib/data";
 import { summariseJob } from "@/lib/domain/billing";
@@ -48,13 +51,18 @@ export default async function JobPage({ params }: PageProps<"/jobs/[jobId]">) {
   const job = await repo.jobs.get(orgId, jobId as JobId);
   if (!job) notFound();
 
-  const [organisation, client, entries, members] = await Promise.all([
+  const [organisation, client, entries, members, timer] = await Promise.all([
     repo.organisations.get(orgId),
     repo.clients.get(orgId, job.clientId),
     repo.timeEntries.list(orgId, { jobIds: [job.id] }),
     repo.members.list(orgId),
+    repo.timers.get(orgId, member.id),
   ]);
   if (!organisation || !client) throw new Error("Job data is incomplete");
+
+  // Your timer, if it's running on a different job.
+  const otherTimer = timer && timer.jobId !== job.id ? timer : null;
+  const otherJob = otherTimer && (await repo.jobs.get(orgId, otherTimer.jobId));
 
   const summary = summariseJob(job, entries);
   const totals = calculateTotals(summary.amountCents, {
@@ -92,9 +100,30 @@ export default async function JobPage({ params }: PageProps<"/jobs/[jobId]">) {
               <Pencil className="size-4" aria-hidden />
               Edit
             </ButtonLink>
+            {timer?.jobId === job.id && (
+              <StopTimerButton
+                timer={{
+                  startedAt: timer.startedAt,
+                  description: timer.description,
+                  jobName: job.name,
+                }}
+              />
+            )}
             {job.status !== "completed" && !client.archived && (
               <>
-                <StartTimerButton jobId={job.id} />
+                {timer?.jobId !== job.id && (
+                  <StartTimerButton
+                    jobId={job.id}
+                    jobName={job.name}
+                    running={
+                      otherTimer && {
+                        startedAt: otherTimer.startedAt,
+                        description: otherTimer.description,
+                        jobName: otherJob?.name ?? "Unknown job",
+                      }
+                    }
+                  />
+                )}
                 <ButtonLink href={`/time/new?job=${job.id}`}>
                   <Plus className="size-4" aria-hidden />
                   Log time

@@ -2,53 +2,39 @@
 // Client Components: buttons and forms that call the timer Server Actions
 // and show a pending state while the server works.
 
-import { Play, Square, Trash2 } from "lucide-react";
-import { useActionState, useTransition } from "react";
-import { discardTimer, startTimer, stopTimer } from "@/app/(app)/time/actions";
+import { Play, Square } from "lucide-react";
+import { useActionState, useState } from "react";
+import { startTimer } from "@/app/(app)/time/actions";
 import { Button, type ButtonStyleProps } from "@/components/ui/button";
-import { Input, Select } from "@/components/ui/form";
+import { Select } from "@/components/ui/form";
 import { groupByClient, type JobOption } from "./job-options";
+import { StopTimerDialog, type StoppableTimer } from "./stop-timer-dialog";
 
-/** Stop & save. Shows a message if the timer couldn't be saved. */
+/** Stop: opens a box to describe the work, which then saves the time. */
 export function StopTimerButton({
+  timer,
   size = "md",
-}: Pick<ButtonStyleProps, "size">) {
-  const [state, action, isPending] = useActionState(stopTimer, {});
+}: { timer: StoppableTimer } & Pick<ButtonStyleProps, "size">) {
+  // When Stop was pressed; null while the box is closed.
+  const [stoppedAt, setStoppedAt] = useState<number | null>(null);
   return (
-    <form action={action} className="contents">
-      <Button type="submit" size={size} disabled={isPending}>
+    <>
+      <Button size={size} onClick={() => setStoppedAt(Date.now())}>
         <Square className="size-3.5 fill-current" aria-hidden />
-        {isPending ? "Saving…" : "Stop"}
+        {size === "sm" ? "Stop" : "Stop timer"}
       </Button>
-      {state.message && (
-        <p role="alert" className="basis-full text-sm text-danger">
-          {state.message}
-        </p>
+      {stoppedAt !== null && (
+        <StopTimerDialog
+          timer={timer}
+          stoppedAt={stoppedAt}
+          onClose={() => setStoppedAt(null)}
+        />
       )}
-    </form>
+    </>
   );
 }
 
-export function DiscardTimerButton() {
-  const [isPending, startTransition] = useTransition();
-  return (
-    <Button
-      variant="ghost"
-      size="sm"
-      disabled={isPending}
-      onClick={() => {
-        if (confirm("Discard this timer without saving the time?")) {
-          startTransition(() => discardTimer());
-        }
-      }}
-    >
-      <Trash2 className="size-4" aria-hidden />
-      Discard
-    </Button>
-  );
-}
-
-/** Job picker + description + Start, for the Time page. */
+/** Job picker + Start, for the Time page. */
 export function StartTimerForm({ jobs }: { jobs: JobOption[] }) {
   const [state, action, isPending] = useActionState(startTimer, {});
   return (
@@ -58,7 +44,7 @@ export function StartTimerForm({ jobs }: { jobs: JobOption[] }) {
         aria-label="Job"
         defaultValue=""
         required
-        className="sm:w-72"
+        className="sm:max-w-md"
         aria-invalid={state.errors?.jobId ? true : undefined}
       >
         <option value="" disabled>
@@ -74,35 +60,70 @@ export function StartTimerForm({ jobs }: { jobs: JobOption[] }) {
           </optgroup>
         ))}
       </Select>
-      <Input
-        name="description"
-        placeholder="What are you working on? (optional)"
-        aria-label="Description"
-        className="flex-1"
-      />
       <Button type="submit" disabled={isPending}>
         <Play className="size-4 fill-current" aria-hidden />
         Start timer
       </Button>
-      {state.errors?.jobId && (
+      {(state.errors?.jobId ?? state.message) && (
         <p role="alert" className="text-sm text-danger">
-          {state.errors.jobId}
+          {state.errors?.jobId ?? state.message}
         </p>
       )}
     </form>
   );
 }
 
-/** One-click "start a timer on this job", e.g. on a job's page. */
-export function StartTimerButton({ jobId }: { jobId: string }) {
-  const [, action, isPending] = useActionState(startTimer, {});
+/**
+ * One-click "start a timer on this job", e.g. on a job's page. If a timer
+ * is running on another job, it first asks what you worked on there.
+ */
+export function StartTimerButton({
+  jobId,
+  jobName,
+  running,
+}: {
+  jobId: string;
+  jobName: string;
+  /** Your timer on another job, if there is one. */
+  running: StoppableTimer | null;
+}) {
+  const [state, action, isPending] = useActionState(startTimer, {});
+  // When the switch was made, and from which timer; null while closed.
+  const [switching, setSwitching] = useState<{
+    from: StoppableTimer;
+    at: number;
+  } | null>(null);
+
   return (
-    <form action={action}>
-      <input type="hidden" name="jobId" value={jobId} />
-      <Button type="submit" variant="secondary" disabled={isPending}>
-        <Play className="size-4" aria-hidden />
-        {isPending ? "Starting…" : "Start timer"}
-      </Button>
-    </form>
+    <>
+      <form
+        action={action}
+        onSubmit={(e) => {
+          if (!running) return;
+          e.preventDefault();
+          setSwitching({ from: running, at: Date.now() });
+        }}
+      >
+        <input type="hidden" name="jobId" value={jobId} />
+        <Button type="submit" variant="secondary" disabled={isPending}>
+          <Play className="size-4" aria-hidden />
+          {isPending ? "Starting…" : "Start timer"}
+        </Button>
+      </form>
+      {switching && (
+        <StopTimerDialog
+          timer={switching.from}
+          stoppedAt={switching.at}
+          next={{ jobId, jobName }}
+          onClose={() => setSwitching(null)}
+        />
+      )}
+      {/* "Already running" only matters while that other timer is. */}
+      {(state.errors?.jobId ?? (running && state.message)) && (
+        <p role="alert" className="basis-full text-sm text-danger">
+          {state.errors?.jobId ?? state.message}
+        </p>
+      )}
+    </>
   );
 }

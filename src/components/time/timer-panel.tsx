@@ -1,17 +1,12 @@
 import { Timer } from "lucide-react";
 import { Card } from "@/components/ui/card";
+import { DiscardTimerButton } from "./discard-timer-button";
 import { ElapsedTime } from "./elapsed-time";
 import type { JobOption } from "./job-options";
-import {
-  DiscardTimerButton,
-  StartTimerForm,
-  StopTimerButton,
-} from "./timer-controls";
+import type { StoppableTimer } from "./stop-timer-dialog";
+import { StartTimerForm, StopTimerButton } from "./timer-controls";
 
-export interface RunningTimerView {
-  startedAt: string;
-  description: string;
-  jobName: string;
+export interface RunningTimerView extends StoppableTimer {
   clientName: string;
 }
 
@@ -55,7 +50,7 @@ export function TimerPanel({
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <DiscardTimerButton />
-          <StopTimerButton />
+          <StopTimerButton timer={running} />
         </div>
       </div>
     </Card>

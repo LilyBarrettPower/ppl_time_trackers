@@ -106,11 +106,33 @@ export function rangeFor(
 const MAX_ENTRY_MINUTES = 24 * 60;
 
 /**
+ * Whole minutes on a timer. Both moments are truncated to the minute, and
+ * a timer stopped within the same minute counts as 1 minute.
+ */
+export function timerMinutes(startedAt: Date, stoppedAt: Date): Minutes {
+  const minute = (d: Date) => Math.floor(d.getTime() / 60_000);
+  return Math.max(1, minute(stoppedAt) - minute(startedAt));
+}
+
+/**
+ * When a timer was really stopped: some time before it was saved, because
+ * the description is filled in after pressing Stop. Never before it started.
+ */
+export function timerStoppedAt(
+  startedAt: Date,
+  now: Date,
+  stoppedMsAgo: number,
+): Date {
+  return new Date(
+    Math.max(startedAt.getTime(), now.getTime() - Math.max(0, stoppedMsAgo)),
+  );
+}
+
+/**
  * Turn a stopped timer into time entry fields, in the business's time zone.
  *
  * Both moments are truncated to the whole minute first, so the start/end
- * times shown always agree with the duration. A timer stopped within the
- * same minute counts as 1 minute. Returns null if it ran over 24 hours
+ * times shown always agree with the duration. Returns null if it ran over 24 hours
  * (most likely someone forgot to stop it), so it can be logged by hand.
  */
 export function timerToEntryTimes(
@@ -125,8 +147,7 @@ export function timerToEntryTimes(
 } | null {
   const MINUTE = 60_000;
   const startMinute = Math.floor(startedAt.getTime() / MINUTE);
-  const stopMinute = Math.floor(stoppedAt.getTime() / MINUTE);
-  const durationMinutes = Math.max(1, stopMinute - startMinute);
+  const durationMinutes = timerMinutes(startedAt, stoppedAt);
   if (durationMinutes > MAX_ENTRY_MINUTES) return null;
 
   const start = zonedParts(new Date(startMinute * MINUTE), timeZone);
