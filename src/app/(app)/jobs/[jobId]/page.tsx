@@ -11,6 +11,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 import { BillingTypeBadge } from "@/components/jobs/billing-type-badge";
+import { ExportJobPdfButton } from "@/components/jobs/export-job-pdf-button";
 import { JobBudget } from "@/components/jobs/job-budget";
 import { JobRate } from "@/components/jobs/job-rate";
 import { JobStatusBadge } from "@/components/jobs/job-status-badge";
@@ -28,9 +29,11 @@ import {
 import { TimeEntryRow } from "@/components/time/time-entry-row";
 import { repo } from "@/lib/data";
 import { summariseJob } from "@/lib/domain/billing";
+import { todayIn } from "@/lib/domain/dates";
 import { calculateTotals, gstApplies } from "@/lib/domain/gst";
 import { minutesToDays } from "@/lib/domain/time";
 import { formatDays, formatDuration, formatMoney } from "@/lib/format";
+import { toTimesheetEntries } from "@/lib/pdf/timesheet-data";
 import { getCurrentMember } from "@/lib/session/current-member";
 import type { JobId } from "@/types/domain";
 
@@ -187,6 +190,19 @@ export default async function JobPage({ params }: PageProps<"/jobs/[jobId]">) {
             <CardHeader
               title="Time entries"
               description={`${entries.length} ${entries.length === 1 ? "entry" : "entries"}`}
+              action={
+                entries.length > 0 && (
+                  <ExportJobPdfButton
+                    timesheet={{
+                      organisationName: organisation.name,
+                      clientName: client.name,
+                      jobName: job.name,
+                      exportedOn: todayIn(organisation.timezone),
+                      entries: toTimesheetEntries(entries, memberName),
+                    }}
+                  />
+                )
+              }
             />
             {entries.length === 0 ? (
               <CardContent className="text-sm text-muted">
