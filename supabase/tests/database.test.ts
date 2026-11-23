@@ -327,3 +327,74 @@ describe("time entries", () => {
     expect(rows).toHaveLength(1);
   });
 });
+
+describe("mileage", () => {
+  const JOB_A = "30000000-0000-4000-8000-000000000001"; // created above
+  const memberId = async (userId: string) =>
+    (
+      await asOwner<{ id: string }>(
+        "select id from public.members where user_id = $1",
+        [userId],
+      )
+    )[0].id;
+
+  it("trips can be logged, with or without a job", async () => {
+    const cara = await memberId(CARA);
+    await as(
+      CARA,
+      `insert into public.mileage_trips (organisation_id, member_id, job_id, date, start_odometer, end_odometer)
+       values ($1, $2, $3, '2026-11-17', 1000, 1040), ($1, $2, null, '2026-11-18', 1040, 1050)`,
+      [orgA, cara, JOB_A],
+    );
+    expect(
+      await as(CARA, "select count(*)::int as n from public.mileage_trips"),
+    ).toEqual([{ n: 2 }]);
+    expect(
+      await as(OMAR, "select count(*)::int as n from public.mileage_trips"),
+    ).toEqual([{ n: 0 }]);
+  });
+
+  it("can't link a trip to another business's job or member", async () => {
+    const omar = await memberId(OMAR);
+    await expect(
+      as(
+        OMAR,
+        `insert into public.mileage_trips (organisation_id, member_id, job_id, date, start_odometer, end_odometer)
+         values ($1, $2, $3, '2026-11-17', 1, 2)`,
+        [orgB, omar, JOB_A],
+      ),
+    ).rejects.toThrow(/foreign key/);
+    await expect(
+      as(
+        ALICE,
+        `insert into public.mileage_trips (organisation_id, member_id, date, start_odometer, end_odometer)
+         values ($1, $2, '2026-11-17', 1, 2)`,
+        [orgA, omar],
+      ),
+    ).rejects.toThrow(/foreign key/);
+  });
+
+  it("refuses impossible readings", async () => {
+    const cara = await memberId(CARA);
+    for (const [start, end] of [
+      [100, 100],
+      [100, 90],
+      [0, 5000],
+    ]) {
+      await expect(
+        as(
+          CARA,
+          `insert into public.mileage_trips (organisation_id, member_id, date, start_odometer, end_odometer)
+           values ($1, $2, '2026-11-17', $3, $4)`,
+          [orgA, cara, start, end],
+        ),
+      ).rejects.toThrow(/check constraint/);
+    }
+  });
+
+  it("logged-out visitors can't read mileage", async () => {
+    await expect(
+      as(null, "select * from public.mileage_trips"),
+    ).rejects.toThrow(/permission denied/);
+  });
+});

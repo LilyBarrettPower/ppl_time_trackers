@@ -31,8 +31,14 @@ import { repo } from "@/lib/data";
 import { summariseJob } from "@/lib/domain/billing";
 import { todayIn } from "@/lib/domain/dates";
 import { calculateTotals, gstApplies } from "@/lib/domain/gst";
+import { totalDistance } from "@/lib/domain/mileage";
 import { minutesToDays } from "@/lib/domain/time";
-import { formatDays, formatDuration, formatMoney } from "@/lib/format";
+import {
+  formatDays,
+  formatDuration,
+  formatKm,
+  formatMoney,
+} from "@/lib/format";
 import { toTimesheetEntries } from "@/lib/pdf/timesheet-data";
 import { getCurrentMember } from "@/lib/session/current-member";
 import type { JobId } from "@/types/domain";
@@ -54,13 +60,15 @@ export default async function JobPage({ params }: PageProps<"/jobs/[jobId]">) {
   const job = await repo.jobs.get(orgId, jobId as JobId);
   if (!job) notFound();
 
-  const [organisation, client, entries, members, timer] = await Promise.all([
-    repo.organisations.get(orgId),
-    repo.clients.get(orgId, job.clientId),
-    repo.timeEntries.list(orgId, { jobIds: [job.id] }),
-    repo.members.list(orgId),
-    repo.timers.get(orgId, member.id),
-  ]);
+  const [organisation, client, entries, members, timer, trips] =
+    await Promise.all([
+      repo.organisations.get(orgId),
+      repo.clients.get(orgId, job.clientId),
+      repo.timeEntries.list(orgId, { jobIds: [job.id] }),
+      repo.members.list(orgId),
+      repo.timers.get(orgId, member.id),
+      repo.mileage.listTrips(orgId, { jobId: job.id }),
+    ]);
   if (!organisation || !client) throw new Error("Job data is incomplete");
 
   // Your timer, if it's running on a different job.
@@ -248,6 +256,14 @@ export default async function JobPage({ params }: PageProps<"/jobs/[jobId]">) {
                 {job.billingType === "day" && (
                   <Detail label="Day length">
                     {organisation.hoursPerDay} hours
+                  </Detail>
+                )}
+                {trips.length > 0 && (
+                  <Detail label="Mileage">
+                    <Link href="/mileage" className="hover:underline">
+                      {formatKm(totalDistance(trips))} over {trips.length}{" "}
+                      {trips.length === 1 ? "trip" : "trips"}
+                    </Link>
                   </Detail>
                 )}
                 {job.budgetCents !== null && (

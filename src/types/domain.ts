@@ -176,3 +176,27 @@ export interface RunningTimer {
   description: string;
   startedAt: ISODateTime;
 }
+
+/** Whole kilometres, e.g. an odometer reading or a trip's distance. */
+export type Kilometres = number;
+
+export type MileageTripId = Brand<string, "MileageTripId">;
+
+/**
+ * One business trip in a member's work vehicle, logged from the odometer.
+ * The distance is worked out from the readings, never stored separately.
+ */
+export interface MileageTrip {
+  id: MileageTripId;
+  organisationId: OrganisationId;
+  memberId: MemberId;
+  /** Optional: driving can be for the business without being for a client. */
+  jobId: JobId | null;
+  date: ISODate;
+  startOdometer: Kilometres;
+  endOdometer: Kilometres;
+  /** What the trip was for (Inland Revenue expects this in a logbook). */
+  purpose: string;
+  createdAt: ISODateTime;
+  updatedAt: ISODateTime;
+}

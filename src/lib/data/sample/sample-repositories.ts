@@ -14,6 +14,8 @@ import type {
   JobId,
   Member,
   MemberId,
+  MileageTrip,
+  MileageTripId,
   OrganisationId,
   RunningTimer,
   TimeEntry,
@@ -23,6 +25,7 @@ import type {
   ClientInput,
   JobInput,
   MemberInput,
+  MileageTripInput,
   Repositories,
   TimeEntryInput,
 } from "../repositories";
@@ -41,6 +44,10 @@ export interface SampleRepositoryOptions {
 }
 
 const copy = <T>(value: T): T => structuredClone(value);
+
+/** Newest date first; on the same day, the later (higher) reading first. */
+const newestTripFirst = (a: MileageTrip, b: MileageTrip) =>
+  b.date.localeCompare(a.date) || b.endOdometer - a.endOdometer;
 
 export function createSampleRepositories(
   store: SampleDataset,
@@ -65,6 +72,9 @@ export function createSampleRepositories(
 
   const findEntry = (orgId: OrganisationId, id: TimeEntryId) =>
     store.timeEntries.find((e) => e.id === id && e.organisationId === orgId);
+
+  const findTrip = (orgId: OrganisationId, id: MileageTripId) =>
+    store.mileageTrips.find((t) => t.id === id && t.organisationId === orgId);
 
   return {
     organisations: {
@@ -294,6 +304,64 @@ export function createSampleRepositories(
         store.timers = store.timers.filter(
           (t) => !(t.organisationId === orgId && t.memberId === memberId),
         );
+      },
+    },
+
+    mileage: {
+      async listTrips(orgId, { memberId, jobId, from, to } = {}) {
+        await beforeRead();
+        return copy(
+          store.mileageTrips
+            .filter(inOrg(orgId))
+            .filter((t) => !memberId || t.memberId === memberId)
+            .filter((t) => !jobId || t.jobId === jobId)
+            .filter((t) => (!from || t.date >= from) && (!to || t.date <= to))
+            .sort(newestTripFirst),
+        );
+      },
+
+      async getTrip(orgId, id) {
+        await beforeRead();
+        const trip = findTrip(orgId, id);
+        return trip ? copy(trip) : null;
+      },
+
+      async latestTrip(orgId, memberId) {
+        await beforeRead();
+        const trips = store.mileageTrips
+          .filter(inOrg(orgId))
+          .filter((t) => t.memberId === memberId)
+          .sort((a, b) => b.endOdometer - a.endOdometer);
+        return trips[0] ? copy(trips[0]) : null;
+      },
+
+      async createTrip(orgId, input: MileageTripInput) {
+        const timestamp = now().toISOString();
+        const trip: MileageTrip = {
+          ...input,
+          id: newId() as MileageTripId,
+          organisationId: orgId,
+          createdAt: timestamp,
+          updatedAt: timestamp,
+        };
+        store.mileageTrips.push(trip);
+        return copy(trip);
+      },
+
+      async updateTrip(orgId, id, input) {
+        const trip = findTrip(orgId, id);
+        if (!trip) return null;
+        Object.assign(trip, input, { updatedAt: now().toISOString() });
+        return copy(trip);
+      },
+
+      async deleteTrip(orgId, id) {
+        const index = store.mileageTrips.findIndex(
+          (t) => t.id === id && t.organisationId === orgId,
+        );
+        if (index === -1) return false;
+        store.mileageTrips.splice(index, 1);
+        return true;
       },
     },
   };

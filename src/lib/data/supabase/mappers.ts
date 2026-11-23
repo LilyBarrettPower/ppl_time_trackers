@@ -15,6 +15,8 @@ import type {
   Member,
   MemberId,
   MemberRole,
+  MileageTrip,
+  MileageTripId,
   Organisation,
   OrganisationId,
   RunningTimer,
@@ -25,6 +27,7 @@ import type {
   ClientInput,
   JobInput,
   MemberInput,
+  MileageTripInput,
   OrganisationSettingsInput,
   TimeEntryInput,
 } from "../repositories";
@@ -115,6 +118,19 @@ export interface RunningTimerRow {
   started_at: string;
 }
 
+export interface MileageTripRow {
+  id: string;
+  organisation_id: string;
+  member_id: string;
+  job_id: string | null;
+  date: string;
+  start_odometer: number;
+  end_odometer: number;
+  purpose: string;
+  created_at: string;
+  updated_at: string;
+}
+
 /** Postgres returns "2026-11-17T02:15:00+00:00"; the app uses "…Z" ISO strings. */
 const iso = (timestamp: string) => new Date(timestamp).toISOString();
 
@@ -203,6 +219,19 @@ export const toRunningTimer = (r: RunningTimerRow): RunningTimer => ({
   startedAt: iso(r.started_at),
 });
 
+export const toMileageTrip = (r: MileageTripRow): MileageTrip => ({
+  id: r.id as MileageTripId,
+  organisationId: r.organisation_id as OrganisationId,
+  memberId: r.member_id as MemberId,
+  jobId: r.job_id as JobId | null,
+  date: r.date,
+  startOdometer: r.start_odometer,
+  endOdometer: r.end_odometer,
+  purpose: r.purpose,
+  createdAt: iso(r.created_at),
+  updatedAt: iso(r.updated_at),
+});
+
 // ─── Domain input → row ─────────────────────────────────────────────────────
 // Only the columns a person may set. IDs, organisation and timestamps are
 // added by the repository or the database.
@@ -261,4 +290,13 @@ export const fromTimeEntryInput = (i: TimeEntryInput) => ({
   billing_type: i.billingType,
   rate_cents: i.rateCents,
   hours_per_day: i.hoursPerDay,
+});
+
+export const fromMileageTripInput = (i: MileageTripInput) => ({
+  member_id: i.memberId,
+  job_id: i.jobId,
+  date: i.date,
+  start_odometer: i.startOdometer,
+  end_odometer: i.endOdometer,
+  purpose: i.purpose,
 });

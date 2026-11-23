@@ -17,6 +17,8 @@ import type {
   JobId,
   Member,
   MemberId,
+  MileageTrip,
+  MileageTripId,
   Organisation,
   OrganisationId,
   RunningTimer,
@@ -33,6 +35,7 @@ export interface SampleDataset {
   timeEntries: TimeEntry[];
   /** Running timers (none to begin with). */
   timers: RunningTimer[];
+  mileageTrips: MileageTrip[];
 }
 
 const CREATED = "2026-11-01T00:00:00.000Z";
@@ -261,6 +264,37 @@ const timeEntries: TimeEntry[] = [
   entry({ id: "te_13", jobId: "job_website", memberId: "mem_sam", date: "2026-11-03", minutes: 180, description: "New menu page and photos" }),
 ];
 
+// ─── Mileage ────────────────────────────────────────────────────────────────
+
+function trip(
+  id: string,
+  date: ISODate,
+  start: number,
+  end: number,
+  jobId: string | null,
+  purpose: string,
+): MileageTrip {
+  return {
+    id: id as MileageTripId,
+    organisationId: ORG_ID,
+    memberId: "mem_alex" as MemberId,
+    jobId: jobId as JobId | null,
+    date,
+    startOdometer: start,
+    endOdometer: end,
+    purpose,
+    createdAt: `${date}T09:00:00.000Z`,
+    updatedAt: `${date}T09:00:00.000Z`,
+  };
+}
+
+// prettier-ignore
+const mileageTrips: MileageTrip[] = [
+  trip("trip_01", "2026-11-02", 52_410, 52_448, "job_portal", "Kick-off meeting at Harbour Software"),
+  trip("trip_02", "2026-11-05", 52_590, 52_603, null, "Bank and post office"),
+  trip("trip_03", "2026-11-11", 52_871, 52_957, "job_fitout", "Supplier meetings"),
+];
+
 const dataset: SampleDataset = {
   organisation,
   members,
@@ -268,6 +302,7 @@ const dataset: SampleDataset = {
   jobs,
   timeEntries,
   timers: [],
+  mileageTrips,
 };
 
 /**

@@ -1,5 +1,6 @@
 import {
   Briefcase,
+  Car,
   ChartColumn,
   Clock,
   LayoutDashboard,
@@ -23,6 +24,7 @@ export const NAV_ITEMS: NavItem[] = [
   { href: "/jobs", label: "Jobs", icon: Briefcase, mobile: true },
   { href: "/clients", label: "Clients", icon: Users, mobile: true },
   { href: "/reports", label: "Reports", icon: ChartColumn, mobile: true },
+  { href: "/mileage", label: "Mileage", icon: Car, mobile: false },
   { href: "/settings", label: "Settings", icon: Settings, mobile: false },
 ];
 

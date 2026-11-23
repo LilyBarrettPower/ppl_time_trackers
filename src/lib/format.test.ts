@@ -4,6 +4,7 @@ import {
   formatDays,
   formatDuration,
   formatHours,
+  formatKm,
   formatMoney,
   formatRate,
 } from "./format";
@@ -63,5 +64,12 @@ describe("formatDate", () => {
     expect(formatted).toMatch(/17/);
     expect(formatted).toMatch(/Nov/);
     expect(formatted).toMatch(/2026/);
+  });
+});
+
+describe("formatKm", () => {
+  it("shows whole kilometres with separators", () => {
+    expect(formatKm(52448)).toBe("52,448 km");
+    expect(formatKm(6999.6)).toBe("7,000 km");
   });
 });

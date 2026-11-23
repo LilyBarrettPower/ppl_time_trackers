@@ -17,6 +17,8 @@ import type {
   ISODate,
   JobStatus,
   Member,
+  MileageTrip,
+  MileageTripId,
   MemberId,
   Organisation,
   OrganisationId,
@@ -134,6 +136,48 @@ export interface TimerRepository {
   clear(orgId: OrganisationId, memberId: MemberId): Promise<void>;
 }
 
+/** Everything stored on a trip except system fields. */
+export type MileageTripInput = Omit<
+  MileageTrip,
+  "id" | "organisationId" | "createdAt" | "updatedAt"
+>;
+
+export interface MileageTripFilter {
+  memberId?: MemberId;
+  jobId?: JobId;
+  /** Inclusive date range, "YYYY-MM-DD". */
+  from?: ISODate;
+  to?: ISODate;
+}
+
+export interface MileageRepository {
+  /** Newest first. */
+  listTrips(
+    orgId: OrganisationId,
+    filter?: MileageTripFilter,
+  ): Promise<MileageTrip[]>;
+  getTrip(
+    orgId: OrganisationId,
+    id: MileageTripId,
+  ): Promise<MileageTrip | null>;
+  /** The member's trip with the highest odometer reading, if any. */
+  latestTrip(
+    orgId: OrganisationId,
+    memberId: MemberId,
+  ): Promise<MileageTrip | null>;
+  createTrip(
+    orgId: OrganisationId,
+    input: MileageTripInput,
+  ): Promise<MileageTrip>;
+  updateTrip(
+    orgId: OrganisationId,
+    id: MileageTripId,
+    input: MileageTripInput,
+  ): Promise<MileageTrip | null>;
+  /** Returns false if there was nothing to delete. */
+  deleteTrip(orgId: OrganisationId, id: MileageTripId): Promise<boolean>;
+}
+
 /** The business settings a person can change. */
 export type OrganisationSettingsInput = Pick<
   Organisation,
@@ -191,4 +235,5 @@ export interface Repositories {
   jobs: JobRepository;
   timeEntries: TimeEntryRepository;
   timers: TimerRepository;
+  mileage: MileageRepository;
 }

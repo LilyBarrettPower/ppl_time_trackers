@@ -17,12 +17,15 @@ import {
   toClient,
   toJob,
   toMember,
+  toMileageTrip,
+  fromMileageTripInput,
   toOrganisation,
   toRunningTimer,
   toTimeEntry,
   type ClientRow,
   type JobRow,
   type MemberRow,
+  type MileageTripRow,
   type OrganisationRow,
   type RunningTimerRow,
   type TimeEntryRow,
@@ -428,6 +431,100 @@ export function createSupabaseRepositories(
             .eq("organisation_id", orgId)
             .eq("member_id", memberId),
         );
+      },
+    },
+
+    mileage: {
+      async listTrips(orgId, { memberId, jobId, from, to } = {}) {
+        const client = await db();
+        const rows = await fetchAll<MileageTripRow>((start, end) => {
+          let query = client
+            .from("mileage_trips")
+            .select("*")
+            .eq("organisation_id", orgId);
+          if (memberId) query = query.eq("member_id", memberId);
+          if (jobId) query = query.eq("job_id", jobId);
+          if (from) query = query.gte("date", from);
+          if (to) query = query.lte("date", to);
+          return query
+            .order("date", { ascending: false })
+            .order("end_odometer", { ascending: false })
+            .order("id")
+            .range(start, end);
+        });
+        return rows.map(toMileageTrip);
+      },
+
+      async getTrip(orgId, id) {
+        const row = check(
+          await (
+            await db()
+          )
+            .from("mileage_trips")
+            .select("*")
+            .eq("organisation_id", orgId)
+            .eq("id", id)
+            .maybeSingle<MileageTripRow>(),
+        );
+        return row ? toMileageTrip(row) : null;
+      },
+
+      async latestTrip(orgId, memberId) {
+        const row = check(
+          await (
+            await db()
+          )
+            .from("mileage_trips")
+            .select("*")
+            .eq("organisation_id", orgId)
+            .eq("member_id", memberId)
+            .order("end_odometer", { ascending: false })
+            .limit(1)
+            .maybeSingle<MileageTripRow>(),
+        );
+        return row ? toMileageTrip(row) : null;
+      },
+
+      async createTrip(orgId, input) {
+        const row = one(
+          await (
+            await db()
+          )
+            .from("mileage_trips")
+            .insert({ ...fromMileageTripInput(input), organisation_id: orgId })
+            .select()
+            .single<MileageTripRow>(),
+        );
+        return toMileageTrip(row);
+      },
+
+      async updateTrip(orgId, id, input) {
+        const row = check(
+          await (
+            await db()
+          )
+            .from("mileage_trips")
+            .update(fromMileageTripInput(input))
+            .eq("organisation_id", orgId)
+            .eq("id", id)
+            .select()
+            .maybeSingle<MileageTripRow>(),
+        );
+        return row ? toMileageTrip(row) : null;
+      },
+
+      async deleteTrip(orgId, id) {
+        const rows = check(
+          await (
+            await db()
+          )
+            .from("mileage_trips")
+            .delete()
+            .eq("organisation_id", orgId)
+            .eq("id", id)
+            .select("id"),
+        );
+        return (rows ?? []).length > 0;
       },
     },
   };

@@ -86,3 +86,10 @@ export function formatDate(date: ISODate): string {
   const [y, m, d] = date.split("-").map(Number);
   return dateFormatter.format(new Date(Date.UTC(y, m - 1, d)));
 }
+
+const kmFormatter = new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 0 });
+
+/** 1234 → "1,234 km". Rounds to whole km (business shares can be fractional). */
+export function formatKm(km: number): string {
+  return `${kmFormatter.format(km)} km`;
+}
