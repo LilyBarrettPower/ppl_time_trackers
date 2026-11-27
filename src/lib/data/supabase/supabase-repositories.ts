@@ -19,6 +19,9 @@ import {
   toMember,
   toMileageTrip,
   toOpenTrip,
+  toReceipt,
+  fromReceiptDetails,
+  fromReceiptInput,
   fromMileageTripInput,
   toOrganisation,
   toRunningTimer,
@@ -28,10 +31,15 @@ import {
   type MemberRow,
   type MileageTripRow,
   type OpenTripRow,
+  type ReceiptRow,
   type OrganisationRow,
   type RunningTimerRow,
   type TimeEntryRow,
 } from "./mappers";
+
+const RECEIPTS_BUCKET = "receipts";
+/** Photo links last an hour: long enough to look through receipts. */
+const SIGNED_URL_SECONDS = 60 * 60;
 
 /** Supabase returns { data, error } instead of throwing; turn errors into exceptions. */
 function check<T>(result: { data: T; error: PostgrestError | null }): T {
@@ -574,6 +582,135 @@ export function createSupabaseRepositories(
             .delete()
             .eq("organisation_id", orgId)
             .eq("member_id", memberId),
+        );
+      },
+    },
+
+    receipts: {
+      async list(orgId, { status } = {}) {
+        const client = await db();
+        const rows = await fetchAll<ReceiptRow>((start, end) => {
+          let query = client
+            .from("receipts")
+            .select("*")
+            .eq("organisation_id", orgId);
+          if (status) query = query.eq("status", status);
+          return query
+            .order("date", { ascending: false })
+            .order("created_at", { ascending: false })
+            .order("id")
+            .range(start, end);
+        });
+        return rows.map(toReceipt);
+      },
+
+      async get(orgId, id) {
+        const row = check(
+          await (
+            await db()
+          )
+            .from("receipts")
+            .select("*")
+            .eq("organisation_id", orgId)
+            .eq("id", id)
+            .maybeSingle<ReceiptRow>(),
+        );
+        return row ? toReceipt(row) : null;
+      },
+
+      async create(orgId, id, input) {
+        const row = one(
+          await (
+            await db()
+          )
+            .from("receipts")
+            .insert({ ...fromReceiptInput(input), id, organisation_id: orgId })
+            .select()
+            .single<ReceiptRow>(),
+        );
+        return toReceipt(row);
+      },
+
+      async update(orgId, id, details) {
+        const row = check(
+          await (
+            await db()
+          )
+            .from("receipts")
+            .update(fromReceiptDetails(details))
+            .eq("organisation_id", orgId)
+            .eq("id", id)
+            .select()
+            .maybeSingle<ReceiptRow>(),
+        );
+        return row ? toReceipt(row) : null;
+      },
+
+      async setStatus(orgId, id, status) {
+        const row = check(
+          await (
+            await db()
+          )
+            .from("receipts")
+            .update({ status })
+            .eq("organisation_id", orgId)
+            .eq("id", id)
+            .select()
+            .maybeSingle<ReceiptRow>(),
+        );
+        return row ? toReceipt(row) : null;
+      },
+
+      async delete(orgId, id) {
+        const row = check(
+          await (
+            await db()
+          )
+            .from("receipts")
+            .delete()
+            .eq("organisation_id", orgId)
+            .eq("id", id)
+            .select()
+            .maybeSingle<ReceiptRow>(),
+        );
+        return row ? toReceipt(row) : null;
+      },
+    },
+
+    // Photos live in the private "receipts" Storage bucket. Its policies
+    // only allow paths in the caller's own organisation folder.
+    receiptFiles: {
+      async upload(path, bytes, contentType) {
+        const { error } = await (
+          await db()
+        ).storage
+          .from(RECEIPTS_BUCKET)
+          .upload(path, bytes, { contentType, upsert: false });
+        if (error) throw new Error(`Storage error: ${error.message}`);
+      },
+
+      async remove(paths) {
+        if (paths.length === 0) return;
+        const { error } = await (
+          await db()
+        ).storage
+          .from(RECEIPTS_BUCKET)
+          .remove([...paths]);
+        if (error) throw new Error(`Storage error: ${error.message}`);
+      },
+
+      async urls(paths) {
+        if (paths.length === 0) return new Map();
+        const { data, error } = await (
+          await db()
+        ).storage
+          .from(RECEIPTS_BUCKET)
+          .createSignedUrls([...paths], SIGNED_URL_SECONDS);
+        if (error) throw new Error(`Storage error: ${error.message}`);
+        return new Map(
+          (data ?? []).flatMap((d) =>
+            d.path && d.signedUrl ? [[d.path, d.signedUrl] as const] : [],
+          ),
         );
       },
     },

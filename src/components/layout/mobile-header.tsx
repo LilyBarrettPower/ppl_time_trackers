@@ -1,10 +1,10 @@
-import { Car, Settings } from "lucide-react";
+import { Car, Receipt, Settings } from "lucide-react";
 import Link from "next/link";
 import { AppLogo } from "./app-logo";
 import { MemberSwitcher } from "./member-switcher";
 
 /**
- * Top bar on phones and tablets. Mileage and Settings live here because
+ * Top bar on phones and tablets. Mileage, Receipts and Settings live here because
  * the bottom bar only has room for five sections.
  */
 export function MobileHeader() {
@@ -18,6 +18,13 @@ export function MobileHeader() {
           className="rounded-lg p-2 text-muted hover:bg-subtle hover:text-foreground"
         >
           <Car className="size-5" aria-hidden />
+        </Link>
+        <Link
+          href="/receipts"
+          aria-label="Receipts"
+          className="rounded-lg p-2 text-muted hover:bg-subtle hover:text-foreground"
+        >
+          <Receipt className="size-5" aria-hidden />
         </Link>
         <Link
           href="/settings"

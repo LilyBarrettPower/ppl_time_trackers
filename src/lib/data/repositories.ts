@@ -20,6 +20,9 @@ import type {
   MileageTrip,
   MileageTripId,
   OpenTrip,
+  Receipt,
+  ReceiptId,
+  ReceiptStatus,
   MemberId,
   Organisation,
   OrganisationId,
@@ -191,6 +194,53 @@ export interface MileageRepository {
   clearOpenTrip(orgId: OrganisationId, memberId: MemberId): Promise<void>;
 }
 
+/** Everything stored on a receipt except system fields. */
+export type ReceiptInput = Omit<
+  Receipt,
+  "id" | "organisationId" | "createdAt" | "updatedAt"
+>;
+
+/** The details a person can change after adding a receipt. */
+export type ReceiptDetails = Pick<Receipt, "date" | "jobId" | "note">;
+
+export interface ReceiptRepository {
+  /** Newest first. */
+  list(
+    orgId: OrganisationId,
+    filter?: { status?: ReceiptStatus },
+  ): Promise<Receipt[]>;
+  get(orgId: OrganisationId, id: ReceiptId): Promise<Receipt | null>;
+  /** The ID is chosen first, because the photos' file names use it. */
+  create(
+    orgId: OrganisationId,
+    id: ReceiptId,
+    input: ReceiptInput,
+  ): Promise<Receipt>;
+  update(
+    orgId: OrganisationId,
+    id: ReceiptId,
+    details: ReceiptDetails,
+  ): Promise<Receipt | null>;
+  setStatus(
+    orgId: OrganisationId,
+    id: ReceiptId,
+    status: ReceiptStatus,
+  ): Promise<Receipt | null>;
+  /** Returns the deleted receipt (so its photos can be removed), or null. */
+  delete(orgId: OrganisationId, id: ReceiptId): Promise<Receipt | null>;
+}
+
+/**
+ * Where receipt photos are kept. Paths are "<organisation id>/<file>", and
+ * the storage refuses paths outside the caller's organisation.
+ */
+export interface ReceiptFileStore {
+  upload(path: string, bytes: Uint8Array, contentType: string): Promise<void>;
+  remove(paths: readonly string[]): Promise<void>;
+  /** Links the browser can show, valid for a while. Path → URL. */
+  urls(paths: readonly string[]): Promise<Map<string, string>>;
+}
+
 /** The business settings a person can change. */
 export type OrganisationSettingsInput = Pick<
   Organisation,
@@ -249,4 +299,6 @@ export interface Repositories {
   timeEntries: TimeEntryRepository;
   timers: TimerRepository;
   mileage: MileageRepository;
+  receipts: ReceiptRepository;
+  receiptFiles: ReceiptFileStore;
 }

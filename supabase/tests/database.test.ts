@@ -444,3 +444,82 @@ describe("open trips", () => {
     );
   });
 });
+
+describe("receipts", () => {
+  const memberId = async (userId: string) =>
+    (
+      await asOwner<{ id: string }>(
+        "select id from public.members where user_id = $1",
+        [userId],
+      )
+    )[0].id;
+  const addReceipt = (
+    userId: string,
+    org: string,
+    member: string,
+    folder: string,
+  ) =>
+    as(
+      userId,
+      `insert into public.receipts (organisation_id, member_id, date, image_path, thumb_path)
+       values ($1, $2, '2026-11-27', $3 || '/r.jpg', $3 || '/r-thumb.jpg')`,
+      [org, member, folder],
+    );
+
+  it("are private to the business", async () => {
+    await addReceipt(CARA, orgA, await memberId(CARA), orgA);
+    expect(
+      await as(CARA, "select count(*)::int as n from public.receipts"),
+    ).toEqual([{ n: 1 }]);
+    expect(await as(OMAR, "select * from public.receipts")).toEqual([]);
+  });
+
+  it("must point at photos in the business's own folder", async () => {
+    await expect(
+      addReceipt(CARA, orgA, await memberId(CARA), orgB),
+    ).rejects.toThrow(/check constraint/);
+  });
+
+  it("photos can only be stored in, and read from, your own folder", async () => {
+    await as(
+      ALICE,
+      "insert into storage.objects (bucket_id, name) values ('receipts', $1 || '/a.jpg')",
+      [orgA],
+    );
+    await expect(
+      as(
+        ALICE,
+        "insert into storage.objects (bucket_id, name) values ('receipts', $1 || '/sneaky.jpg')",
+        [orgB],
+      ),
+    ).rejects.toThrow(/row-level security/);
+    expect(
+      await as(
+        OMAR,
+        "select name from storage.objects where bucket_id = 'receipts'",
+      ),
+    ).toEqual([]);
+    expect(
+      await as(
+        BEN,
+        "select name from storage.objects where bucket_id = 'receipts'",
+      ),
+    ).toEqual([{ name: `${orgA}/a.jpg` }]);
+  });
+
+  it("photos can't be removed by another business", async () => {
+    const removed = await as(
+      OMAR,
+      "delete from storage.objects where bucket_id = 'receipts' returning name",
+    );
+    expect(removed).toEqual([]);
+  });
+
+  it("the photo bucket is private and JPEG only", async () => {
+    expect(
+      await asOwner(
+        "select public, allowed_mime_types from storage.buckets where id = 'receipts'",
+      ),
+    ).toEqual([{ public: false, allowed_mime_types: ["image/jpeg"] }]);
+  });
+});

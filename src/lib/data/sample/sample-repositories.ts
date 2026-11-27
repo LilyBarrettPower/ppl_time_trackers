@@ -16,6 +16,8 @@ import type {
   MemberId,
   MileageTrip,
   MileageTripId,
+  Receipt,
+  ReceiptId,
   OrganisationId,
   RunningTimer,
   TimeEntry,
@@ -72,6 +74,9 @@ export function createSampleRepositories(
 
   const findEntry = (orgId: OrganisationId, id: TimeEntryId) =>
     store.timeEntries.find((e) => e.id === id && e.organisationId === orgId);
+
+  const findReceipt = (orgId: OrganisationId, id: ReceiptId) =>
+    store.receipts.find((r) => r.id === id && r.organisationId === orgId);
 
   const findTrip = (orgId: OrganisationId, id: MileageTripId) =>
     store.mileageTrips.find((t) => t.id === id && t.organisationId === orgId);
@@ -385,6 +390,79 @@ export function createSampleRepositories(
       async clearOpenTrip(orgId, memberId) {
         store.openTrips = store.openTrips.filter(
           (t) => !(t.organisationId === orgId && t.memberId === memberId),
+        );
+      },
+    },
+
+    receipts: {
+      async list(orgId, { status } = {}) {
+        await beforeRead();
+        return copy(
+          store.receipts
+            .filter(inOrg(orgId))
+            .filter((r) => !status || r.status === status)
+            .sort(
+              (a, b) =>
+                b.date.localeCompare(a.date) ||
+                b.createdAt.localeCompare(a.createdAt),
+            ),
+        );
+      },
+
+      async get(orgId, id) {
+        await beforeRead();
+        const receipt = findReceipt(orgId, id);
+        return receipt ? copy(receipt) : null;
+      },
+
+      async create(orgId, id, input) {
+        const timestamp = now().toISOString();
+        const receipt: Receipt = {
+          ...input,
+          id,
+          organisationId: orgId,
+          createdAt: timestamp,
+          updatedAt: timestamp,
+        };
+        store.receipts.push(receipt);
+        return copy(receipt);
+      },
+
+      async update(orgId, id, details) {
+        const receipt = findReceipt(orgId, id);
+        if (!receipt) return null;
+        Object.assign(receipt, details, { updatedAt: now().toISOString() });
+        return copy(receipt);
+      },
+
+      async setStatus(orgId, id, status) {
+        const receipt = findReceipt(orgId, id);
+        if (!receipt) return null;
+        Object.assign(receipt, { status, updatedAt: now().toISOString() });
+        return copy(receipt);
+      },
+
+      async delete(orgId, id) {
+        const receipt = findReceipt(orgId, id);
+        if (!receipt) return null;
+        store.receipts = store.receipts.filter((r) => r !== receipt);
+        return copy(receipt);
+      },
+    },
+
+    // Photos are kept in memory and served by /receipts/file (sample mode only).
+    receiptFiles: {
+      async upload(path, bytes, contentType) {
+        store.receiptFiles[path] = { bytes: bytes.slice(), contentType };
+      },
+
+      async remove(paths) {
+        for (const path of paths) delete store.receiptFiles[path];
+      },
+
+      async urls(paths) {
+        return new Map(
+          paths.map((p) => [p, `/receipts/file?path=${encodeURIComponent(p)}`]),
         );
       },
     },

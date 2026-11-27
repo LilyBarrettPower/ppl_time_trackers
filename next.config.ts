@@ -15,6 +15,13 @@ if (existsSync(".dev.vars")) process.loadEnvFile(".dev.vars");
 
 const nextConfig: NextConfig = {
   cacheComponents: true,
+  experimental: {
+    // Receipt photos are uploaded through a Server Action. The browser
+    // shrinks them first (usually well under 1 MB), but the default 1 MB
+    // limit would refuse a detailed one. The action itself allows 5 MB
+    // for the photo plus 1 MB for its small copy.
+    serverActions: { bodySizeLimit: "7mb" },
+  },
   partialPrefetching: true,
   turbopack: {
     rules: {

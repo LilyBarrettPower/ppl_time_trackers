@@ -216,3 +216,30 @@ export interface OpenTrip {
   purpose: string;
   startedAt: ISODateTime;
 }
+
+export type ReceiptId = Brand<string, "ReceiptId">;
+
+export const RECEIPT_STATUSES = ["to_process", "processed"] as const;
+export type ReceiptStatus = (typeof RECEIPT_STATUSES)[number];
+
+/**
+ * A photo of a receipt, kept until it's been dealt with (e.g. entered into
+ * the accounts). The photos live in file storage; this records where.
+ */
+export interface Receipt {
+  id: ReceiptId;
+  organisationId: OrganisationId;
+  /** Who added it. */
+  memberId: MemberId;
+  jobId: JobId | null;
+  /** The date on the receipt (defaults to the day it was added). */
+  date: ISODate;
+  note: string;
+  status: ReceiptStatus;
+  /** The photo, shrunk to at most 2000px, as JPEG. */
+  imagePath: string;
+  /** A small copy for lists. */
+  thumbPath: string;
+  createdAt: ISODateTime;
+  updatedAt: ISODateTime;
+}

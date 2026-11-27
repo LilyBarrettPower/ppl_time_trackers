@@ -4,6 +4,7 @@ import {
   ChartColumn,
   Clock,
   LayoutDashboard,
+  Receipt,
   Settings,
   Users,
   type LucideIcon,
@@ -25,6 +26,7 @@ export const NAV_ITEMS: NavItem[] = [
   { href: "/clients", label: "Clients", icon: Users, mobile: true },
   { href: "/reports", label: "Reports", icon: ChartColumn, mobile: true },
   { href: "/mileage", label: "Mileage", icon: Car, mobile: false },
+  { href: "/receipts", label: "Receipts", icon: Receipt, mobile: false },
   { href: "/settings", label: "Settings", icon: Settings, mobile: false },
 ];
 

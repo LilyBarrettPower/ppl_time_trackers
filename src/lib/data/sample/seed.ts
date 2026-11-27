@@ -20,6 +20,7 @@ import type {
   MileageTrip,
   MileageTripId,
   OpenTrip,
+  Receipt,
   Organisation,
   OrganisationId,
   RunningTimer,
@@ -39,6 +40,9 @@ export interface SampleDataset {
   mileageTrips: MileageTrip[];
   /** Started-but-unfinished trips (none to begin with). */
   openTrips: OpenTrip[];
+  receipts: Receipt[];
+  /** Receipt photos, by path (none to begin with). */
+  receiptFiles: Record<string, { bytes: Uint8Array; contentType: string }>;
 }
 
 const CREATED = "2026-11-01T00:00:00.000Z";
@@ -307,6 +311,8 @@ const dataset: SampleDataset = {
   timers: [],
   mileageTrips,
   openTrips: [],
+  receipts: [],
+  receiptFiles: {},
 };
 
 /**

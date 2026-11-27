@@ -18,6 +18,9 @@ import type {
   MileageTrip,
   MileageTripId,
   OpenTrip,
+  Receipt,
+  ReceiptId,
+  ReceiptStatus,
   Organisation,
   OrganisationId,
   RunningTimer,
@@ -29,6 +32,8 @@ import type {
   JobInput,
   MemberInput,
   MileageTripInput,
+  ReceiptDetails,
+  ReceiptInput,
   OrganisationSettingsInput,
   TimeEntryInput,
 } from "../repositories";
@@ -142,6 +147,20 @@ export interface OpenTripRow {
   started_at: string;
 }
 
+export interface ReceiptRow {
+  id: string;
+  organisation_id: string;
+  member_id: string;
+  job_id: string | null;
+  date: string;
+  note: string;
+  status: string;
+  image_path: string;
+  thumb_path: string;
+  created_at: string;
+  updated_at: string;
+}
+
 /** Postgres returns "2026-11-17T02:15:00+00:00"; the app uses "…Z" ISO strings. */
 const iso = (timestamp: string) => new Date(timestamp).toISOString();
 
@@ -253,6 +272,20 @@ export const toOpenTrip = (r: OpenTripRow): OpenTrip => ({
   startedAt: iso(r.started_at),
 });
 
+export const toReceipt = (r: ReceiptRow): Receipt => ({
+  id: r.id as ReceiptId,
+  organisationId: r.organisation_id as OrganisationId,
+  memberId: r.member_id as MemberId,
+  jobId: r.job_id as JobId | null,
+  date: r.date,
+  note: r.note,
+  status: r.status as ReceiptStatus,
+  imagePath: r.image_path,
+  thumbPath: r.thumb_path,
+  createdAt: iso(r.created_at),
+  updatedAt: iso(r.updated_at),
+});
+
 // ─── Domain input → row ─────────────────────────────────────────────────────
 // Only the columns a person may set. IDs, organisation and timestamps are
 // added by the repository or the database.
@@ -320,4 +353,18 @@ export const fromMileageTripInput = (i: MileageTripInput) => ({
   start_odometer: i.startOdometer,
   end_odometer: i.endOdometer,
   purpose: i.purpose,
+});
+
+export const fromReceiptDetails = (d: ReceiptDetails) => ({
+  date: d.date,
+  job_id: d.jobId,
+  note: d.note,
+});
+
+export const fromReceiptInput = (i: ReceiptInput) => ({
+  ...fromReceiptDetails(i),
+  member_id: i.memberId,
+  status: i.status,
+  image_path: i.imagePath,
+  thumb_path: i.thumbPath,
 });
