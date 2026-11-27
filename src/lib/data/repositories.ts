@@ -19,6 +19,7 @@ import type {
   Member,
   MileageTrip,
   MileageTripId,
+  OpenTrip,
   MemberId,
   Organisation,
   OrganisationId,
@@ -176,6 +177,18 @@ export interface MileageRepository {
   ): Promise<MileageTrip | null>;
   /** Returns false if there was nothing to delete. */
   deleteTrip(orgId: OrganisationId, id: MileageTripId): Promise<boolean>;
+
+  /** The member's started-but-unfinished trip, if any. */
+  getOpenTrip(
+    orgId: OrganisationId,
+    memberId: MemberId,
+  ): Promise<OpenTrip | null>;
+  /** Starts a trip, replacing any open one the member already has. */
+  startOpenTrip(
+    orgId: OrganisationId,
+    trip: Omit<OpenTrip, "organisationId">,
+  ): Promise<OpenTrip>;
+  clearOpenTrip(orgId: OrganisationId, memberId: MemberId): Promise<void>;
 }
 
 /** The business settings a person can change. */

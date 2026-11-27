@@ -398,3 +398,49 @@ describe("mileage", () => {
     ).rejects.toThrow(/permission denied/);
   });
 });
+
+describe("open trips", () => {
+  const memberId = async (userId: string) =>
+    (
+      await asOwner<{ id: string }>(
+        "select id from public.members where user_id = $1",
+        [userId],
+      )
+    )[0].id;
+
+  it("one per member, replaced by upsert, private to the business", async () => {
+    const cara = await memberId(CARA);
+    const start = (odometer: number) =>
+      as(
+        CARA,
+        `insert into public.open_trips (member_id, organisation_id, date, start_odometer, started_at)
+         values ($1, $2, '2026-11-24', $3, now())
+         on conflict (member_id) do update set start_odometer = excluded.start_odometer`,
+        [cara, orgA, odometer],
+      );
+    await start(1000);
+    await start(1200);
+    expect(
+      await as(CARA, "select start_odometer from public.open_trips"),
+    ).toEqual([{ start_odometer: 1200 }]);
+    expect(await as(OMAR, "select * from public.open_trips")).toEqual([]);
+  });
+
+  it("can't point at another business's job", async () => {
+    const omar = await memberId(OMAR);
+    await expect(
+      as(
+        OMAR,
+        `insert into public.open_trips (member_id, organisation_id, job_id, date, start_odometer, started_at)
+         values ($1, $2, '30000000-0000-4000-8000-000000000001', '2026-11-24', 5, now())`,
+        [omar, orgB],
+      ),
+    ).rejects.toThrow(/foreign key/);
+  });
+
+  it("logged-out visitors can't read open trips", async () => {
+    await expect(as(null, "select * from public.open_trips")).rejects.toThrow(
+      /permission denied/,
+    );
+  });
+});

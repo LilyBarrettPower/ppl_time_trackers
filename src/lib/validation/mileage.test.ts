@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { mileageTripSchema } from "./mileage";
+import { mileageTripSchema, tripStartSchema } from "./mileage";
 
 const errorFor = (
   result: { error?: { issues: { path: PropertyKey[]; message: string }[] } },
@@ -54,5 +54,21 @@ describe("mileageTripSchema", () => {
         "endOdometer",
       ),
     ).toBe("That's 10,000 km. Check the readings.");
+  });
+});
+
+describe("tripStartSchema", () => {
+  it("needs only the start reading", () => {
+    expect(tripStartSchema.parse({ startOdometer: "52,957" })).toEqual({
+      startOdometer: 52957,
+      jobId: null,
+      purpose: "",
+    });
+    expect(
+      errorFor(
+        tripStartSchema.safeParse({ startOdometer: "" }),
+        "startOdometer",
+      ),
+    ).toBe("Enter the start reading");
   });
 });

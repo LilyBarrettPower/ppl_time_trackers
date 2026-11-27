@@ -93,3 +93,15 @@ const kmFormatter = new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 0 });
 export function formatKm(km: number): string {
   return `${kmFormatter.format(km)} km`;
 }
+
+/** A moment in a time zone: "Tue, 24 Nov, 8:15 am". */
+export function formatDateTime(iso: string, timeZone: string): string {
+  return new Intl.DateTimeFormat(LOCALE, {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    hour: "numeric",
+    minute: "2-digit",
+    timeZone,
+  }).format(new Date(iso));
+}

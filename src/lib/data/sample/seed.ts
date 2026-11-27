@@ -19,6 +19,7 @@ import type {
   MemberId,
   MileageTrip,
   MileageTripId,
+  OpenTrip,
   Organisation,
   OrganisationId,
   RunningTimer,
@@ -36,6 +37,8 @@ export interface SampleDataset {
   /** Running timers (none to begin with). */
   timers: RunningTimer[];
   mileageTrips: MileageTrip[];
+  /** Started-but-unfinished trips (none to begin with). */
+  openTrips: OpenTrip[];
 }
 
 const CREATED = "2026-11-01T00:00:00.000Z";
@@ -303,6 +306,7 @@ const dataset: SampleDataset = {
   timeEntries,
   timers: [],
   mileageTrips,
+  openTrips: [],
 };
 
 /**

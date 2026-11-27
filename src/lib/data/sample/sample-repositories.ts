@@ -363,6 +363,30 @@ export function createSampleRepositories(
         store.mileageTrips.splice(index, 1);
         return true;
       },
+
+      async getOpenTrip(orgId, memberId) {
+        await beforeRead();
+        const trip = store.openTrips.find(
+          (t) => t.organisationId === orgId && t.memberId === memberId,
+        );
+        return trip ? copy(trip) : null;
+      },
+
+      async startOpenTrip(orgId, input) {
+        // One open trip per member: replace any existing one.
+        store.openTrips = store.openTrips.filter(
+          (t) => !(t.organisationId === orgId && t.memberId === input.memberId),
+        );
+        const trip = { ...input, organisationId: orgId };
+        store.openTrips.push(trip);
+        return copy(trip);
+      },
+
+      async clearOpenTrip(orgId, memberId) {
+        store.openTrips = store.openTrips.filter(
+          (t) => !(t.organisationId === orgId && t.memberId === memberId),
+        );
+      },
     },
   };
 }

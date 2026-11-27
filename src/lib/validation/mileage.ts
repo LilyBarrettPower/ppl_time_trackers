@@ -20,24 +20,38 @@ const odometer = (label: string) =>
     )
     .transform(Number);
 
-/** The trip form. The distance is worked out from the two readings. */
+/** Empty means "no job": business driving that isn't for a client. */
+const optionalJob = z
+  .string()
+  .optional()
+  .default("")
+  .transform((v) => (v === "" ? null : (v as JobId)));
+
+const purpose = z
+  .string()
+  .trim()
+  .max(500, "Must be 500 characters or fewer")
+  .optional()
+  .default("");
+
+/** Starting a trip: the end reading comes when it's finished. */
+export const tripStartSchema = z.object({
+  startOdometer: odometer("start reading"),
+  jobId: optionalJob,
+  purpose,
+});
+
+/**
+ * A whole trip: the trip form, and a started trip being finished. The
+ * distance is worked out from the two readings.
+ */
 export const mileageTripSchema = z
   .object({
     date: isoDate,
     startOdometer: odometer("start reading"),
     endOdometer: odometer("end reading"),
-    /** Empty means "no job": business driving that isn't for a client. */
-    jobId: z
-      .string()
-      .optional()
-      .default("")
-      .transform((v) => (v === "" ? null : (v as JobId))),
-    purpose: z
-      .string()
-      .trim()
-      .max(500, "Must be 500 characters or fewer")
-      .optional()
-      .default(""),
+    jobId: optionalJob,
+    purpose,
   })
   .superRefine((trip, ctx) => {
     const km = trip.endOdometer - trip.startOdometer;

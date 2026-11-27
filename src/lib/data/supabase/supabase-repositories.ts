@@ -18,6 +18,7 @@ import {
   toJob,
   toMember,
   toMileageTrip,
+  toOpenTrip,
   fromMileageTripInput,
   toOrganisation,
   toRunningTimer,
@@ -26,6 +27,7 @@ import {
   type JobRow,
   type MemberRow,
   type MileageTripRow,
+  type OpenTripRow,
   type OrganisationRow,
   type RunningTimerRow,
   type TimeEntryRow,
@@ -525,6 +527,54 @@ export function createSupabaseRepositories(
             .select("id"),
         );
         return (rows ?? []).length > 0;
+      },
+
+      async getOpenTrip(orgId, memberId) {
+        const row = check(
+          await (
+            await db()
+          )
+            .from("open_trips")
+            .select("*")
+            .eq("organisation_id", orgId)
+            .eq("member_id", memberId)
+            .maybeSingle<OpenTripRow>(),
+        );
+        return row ? toOpenTrip(row) : null;
+      },
+
+      async startOpenTrip(orgId, trip) {
+        // upsert = insert, or replace the member's open trip.
+        const row = one(
+          await (
+            await db()
+          )
+            .from("open_trips")
+            .upsert({
+              member_id: trip.memberId,
+              organisation_id: orgId,
+              job_id: trip.jobId,
+              date: trip.date,
+              start_odometer: trip.startOdometer,
+              purpose: trip.purpose,
+              started_at: trip.startedAt,
+            })
+            .select()
+            .single<OpenTripRow>(),
+        );
+        return toOpenTrip(row);
+      },
+
+      async clearOpenTrip(orgId, memberId) {
+        check(
+          await (
+            await db()
+          )
+            .from("open_trips")
+            .delete()
+            .eq("organisation_id", orgId)
+            .eq("member_id", memberId),
+        );
       },
     },
   };

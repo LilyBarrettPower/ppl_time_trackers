@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   formatDate,
+  formatDateTime,
   formatDays,
   formatDuration,
   formatHours,
@@ -71,5 +72,14 @@ describe("formatKm", () => {
   it("shows whole kilometres with separators", () => {
     expect(formatKm(52448)).toBe("52,448 km");
     expect(formatKm(6999.6)).toBe("7,000 km");
+  });
+});
+
+describe("formatDateTime", () => {
+  it("shows the moment in the business's time zone", () => {
+    // 19:15 UTC on the 23rd is 8:15 am on the 24th in Auckland (NZDT).
+    const text = formatDateTime("2026-11-23T19:15:00Z", "Pacific/Auckland");
+    expect(text).toContain("24");
+    expect(text).toMatch(/8:15/);
   });
 });

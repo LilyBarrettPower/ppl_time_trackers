@@ -17,6 +17,7 @@ import type {
   MemberRole,
   MileageTrip,
   MileageTripId,
+  OpenTrip,
   Organisation,
   OrganisationId,
   RunningTimer,
@@ -131,6 +132,16 @@ export interface MileageTripRow {
   updated_at: string;
 }
 
+export interface OpenTripRow {
+  member_id: string;
+  organisation_id: string;
+  job_id: string | null;
+  date: string;
+  start_odometer: number;
+  purpose: string;
+  started_at: string;
+}
+
 /** Postgres returns "2026-11-17T02:15:00+00:00"; the app uses "…Z" ISO strings. */
 const iso = (timestamp: string) => new Date(timestamp).toISOString();
 
@@ -230,6 +241,16 @@ export const toMileageTrip = (r: MileageTripRow): MileageTrip => ({
   purpose: r.purpose,
   createdAt: iso(r.created_at),
   updatedAt: iso(r.updated_at),
+});
+
+export const toOpenTrip = (r: OpenTripRow): OpenTrip => ({
+  organisationId: r.organisation_id as OrganisationId,
+  memberId: r.member_id as MemberId,
+  jobId: r.job_id as JobId | null,
+  date: r.date,
+  startOdometer: r.start_odometer,
+  purpose: r.purpose,
+  startedAt: iso(r.started_at),
 });
 
 // ─── Domain input → row ─────────────────────────────────────────────────────

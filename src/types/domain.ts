@@ -200,3 +200,19 @@ export interface MileageTrip {
   createdAt: ISODateTime;
   updatedAt: ISODateTime;
 }
+
+/**
+ * A trip that's been started but not finished: the start reading is in,
+ * the end reading comes when you arrive. At most one per member. Kept on
+ * the server, like a running timer, so it survives closing the app.
+ */
+export interface OpenTrip {
+  organisationId: OrganisationId;
+  memberId: MemberId;
+  jobId: JobId | null;
+  /** The day the trip started (business time zone): the trip's date. */
+  date: ISODate;
+  startOdometer: Kilometres;
+  purpose: string;
+  startedAt: ISODateTime;
+}
