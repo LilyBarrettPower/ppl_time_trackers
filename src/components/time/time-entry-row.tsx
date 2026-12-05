@@ -19,6 +19,7 @@ export function TimeEntryRow({
   currency = "NZD",
   showDate = true,
   href,
+  inXero = false,
 }: {
   entry: TimeEntry;
   /** Extra line under the description, e.g. "Job · Client". */
@@ -28,6 +29,8 @@ export function TimeEntryRow({
   /** Hide the date when rows are already grouped under a date heading. */
   showDate?: boolean;
   href?: string;
+  /** Already on a Xero invoice. */
+  inXero?: boolean;
 }) {
   const content = (
     <>
@@ -52,6 +55,11 @@ export function TimeEntryRow({
           ]
             .filter(Boolean)
             .join(" · ")}
+          {inXero && (
+            <Badge tone="success" className="ml-2 align-middle">
+              In Xero
+            </Badge>
+          )}
         </p>
       </div>
       <div className="shrink-0 text-right">

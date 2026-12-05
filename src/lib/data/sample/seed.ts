@@ -27,6 +27,8 @@ import type {
   TimeEntry,
   TimeEntryId,
   TimeOfDay,
+  XeroConnection,
+  XeroExport,
 } from "@/types/domain";
 
 export interface SampleDataset {
@@ -43,6 +45,8 @@ export interface SampleDataset {
   receipts: Receipt[];
   /** Receipt photos, by path (none to begin with). */
   receiptFiles: Record<string, { bytes: Uint8Array; contentType: string }>;
+  xeroConnections: XeroConnection[];
+  xeroExports: XeroExport[];
 }
 
 const CREATED = "2026-11-01T00:00:00.000Z";
@@ -313,6 +317,8 @@ const dataset: SampleDataset = {
   openTrips: [],
   receipts: [],
   receiptFiles: {},
+  xeroConnections: [],
+  xeroExports: [],
 };
 
 /**

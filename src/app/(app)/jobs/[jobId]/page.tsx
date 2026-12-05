@@ -12,6 +12,7 @@ import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 import { BillingTypeBadge } from "@/components/jobs/billing-type-badge";
 import { ExportJobPdfButton } from "@/components/jobs/export-job-pdf-button";
+import { SendToXeroButton } from "@/components/jobs/send-to-xero";
 import { JobBudget } from "@/components/jobs/job-budget";
 import { JobRate } from "@/components/jobs/job-rate";
 import { JobStatusBadge } from "@/components/jobs/job-status-badge";
@@ -40,7 +41,10 @@ import {
   formatMoney,
 } from "@/lib/format";
 import { toTimesheetEntries } from "@/lib/pdf/timesheet-data";
+import { canManage } from "@/lib/domain/team";
 import { getCurrentMember } from "@/lib/session/current-member";
+import { isEmptyPlan, planSend } from "@/lib/xero/send";
+import { xeroStatus } from "@/lib/xero/server";
 import type { JobId } from "@/types/domain";
 
 export async function generateMetadata({
@@ -70,6 +74,14 @@ export default async function JobPage({ params }: PageProps<"/jobs/[jobId]">) {
       repo.mileage.listTrips(orgId, { jobId: job.id }),
     ]);
   if (!organisation || !client) throw new Error("Job data is incomplete");
+
+  // Xero: only owners and admins can send, once Xero is connected.
+  const [xero, exports] = await Promise.all([
+    canManage(member) ? xeroStatus(orgId) : null,
+    repo.xeroExports.listForJob(orgId, job.id),
+  ]);
+  const canSendToXero = Boolean(xero?.configured && xero.connection);
+  const sentToXero = new Set(exports.map((e) => e.timeEntryId));
 
   // Your timer, if it's running on a different job.
   const otherTimer = timer && timer.jobId !== job.id ? timer : null;
@@ -199,16 +211,28 @@ export default async function JobPage({ params }: PageProps<"/jobs/[jobId]">) {
               title="Time entries"
               description={`${entries.length} ${entries.length === 1 ? "entry" : "entries"}`}
               action={
-                entries.length > 0 && (
-                  <ExportJobPdfButton
-                    timesheet={{
-                      organisationName: organisation.name,
-                      clientName: client.name,
-                      jobName: job.name,
-                      exportedOn: todayIn(organisation.timezone),
-                      entries: toTimesheetEntries(entries, memberName),
-                    }}
-                  />
+                (entries.length > 0 || canSendToXero) && (
+                  <div className="flex shrink-0 flex-wrap justify-end gap-2">
+                    {canSendToXero && (
+                      <SendToXeroButton
+                        jobId={job.id}
+                        nothingToSend={isEmptyPlan(
+                          planSend(job, entries, exports),
+                        )}
+                      />
+                    )}
+                    {entries.length > 0 && (
+                      <ExportJobPdfButton
+                        timesheet={{
+                          organisationName: organisation.name,
+                          clientName: client.name,
+                          jobName: job.name,
+                          exportedOn: todayIn(organisation.timezone),
+                          entries: toTimesheetEntries(entries, memberName),
+                        }}
+                      />
+                    )}
+                  </div>
                 )
               }
             />
@@ -225,6 +249,7 @@ export default async function JobPage({ params }: PageProps<"/jobs/[jobId]">) {
                     memberName={memberName.get(entry.memberId) ?? "Unknown"}
                     currency={client.currency}
                     href={`/time/${entry.id}/edit`}
+                    inXero={sentToXero.has(entry.id)}
                   />
                 ))}
               </ul>

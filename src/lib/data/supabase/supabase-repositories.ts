@@ -20,6 +20,9 @@ import {
   toMileageTrip,
   toOpenTrip,
   toReceipt,
+  toXeroConnection,
+  toXeroExport,
+  fromXeroConnection,
   fromReceiptDetails,
   fromReceiptInput,
   fromMileageTripInput,
@@ -32,10 +35,13 @@ import {
   type MileageTripRow,
   type OpenTripRow,
   type ReceiptRow,
+  type XeroConnectionRow,
+  type XeroExportRow,
   type OrganisationRow,
   type RunningTimerRow,
   type TimeEntryRow,
 } from "./mappers";
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
 const RECEIPTS_BUCKET = "receipts";
 /** Photo links last an hour: long enough to look through receipts. */
@@ -674,6 +680,72 @@ export function createSupabaseRepositories(
             .maybeSingle<ReceiptRow>(),
         );
         return row ? toReceipt(row) : null;
+      },
+    },
+
+    // The connection holds Xero's access keys, so the table has no access
+    // for logged-in users at all; only the server's secret key can use it.
+    // Every query here therefore filters by organisation itself.
+    xeroConnections: {
+      async get(orgId) {
+        const row = check(
+          await createSupabaseAdminClient()
+            .from("xero_connections")
+            .select("*")
+            .eq("organisation_id", orgId)
+            .maybeSingle<XeroConnectionRow>(),
+        );
+        return row ? toXeroConnection(row) : null;
+      },
+
+      async save(connection) {
+        check(
+          await createSupabaseAdminClient()
+            .from("xero_connections")
+            .upsert(fromXeroConnection(connection)),
+        );
+      },
+
+      async remove(orgId) {
+        check(
+          await createSupabaseAdminClient()
+            .from("xero_connections")
+            .delete()
+            .eq("organisation_id", orgId),
+        );
+      },
+    },
+
+    xeroExports: {
+      async listForJob(orgId, jobId) {
+        const client = await db();
+        const rows = await fetchAll<XeroExportRow>((start, end) =>
+          client
+            .from("xero_exports")
+            .select("*")
+            .eq("organisation_id", orgId)
+            .eq("job_id", jobId)
+            .order("sent_at")
+            .order("id")
+            .range(start, end),
+        );
+        return rows.map(toXeroExport);
+      },
+
+      async record(orgId, exports) {
+        if (exports.length === 0) return;
+        check(
+          await (await db()).from("xero_exports").insert(
+            exports.map((e) => ({
+              organisation_id: orgId,
+              job_id: e.jobId,
+              time_entry_id: e.timeEntryId,
+              invoice_id: e.invoiceId,
+              invoice_number: e.invoiceNumber,
+              sent_at: e.sentAt,
+            })),
+          ),
+        );
       },
     },
 

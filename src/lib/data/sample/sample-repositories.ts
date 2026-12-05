@@ -282,6 +282,10 @@ export function createSampleRepositories(
         );
         if (index === -1) return false;
         store.timeEntries.splice(index, 1);
+        // Like the database: its "sent to Xero" record goes with it.
+        store.xeroExports = store.xeroExports.filter(
+          (x) => x.timeEntryId !== id,
+        );
         return true;
       },
     },
@@ -447,6 +451,56 @@ export function createSampleRepositories(
         if (!receipt) return null;
         store.receipts = store.receipts.filter((r) => r !== receipt);
         return copy(receipt);
+      },
+    },
+
+    xeroConnections: {
+      async get(orgId) {
+        await beforeRead();
+        const connection = store.xeroConnections.find(
+          (c) => c.organisationId === orgId,
+        );
+        return connection ? copy(connection) : null;
+      },
+
+      async save(connection) {
+        store.xeroConnections = store.xeroConnections.filter(
+          (c) => c.organisationId !== connection.organisationId,
+        );
+        store.xeroConnections.push(copy(connection));
+      },
+
+      async remove(orgId) {
+        store.xeroConnections = store.xeroConnections.filter(
+          (c) => c.organisationId !== orgId,
+        );
+      },
+    },
+
+    xeroExports: {
+      async listForJob(orgId, jobId) {
+        await beforeRead();
+        return copy(
+          store.xeroExports.filter(
+            (e) => e.organisationId === orgId && e.jobId === jobId,
+          ),
+        );
+      },
+
+      async record(orgId, exports) {
+        // Like the database's unique rules: each entry (and each job's
+        // fixed price) is recorded once.
+        for (const e of exports) {
+          const duplicate = store.xeroExports.some(
+            (x) =>
+              x.organisationId === orgId &&
+              (e.timeEntryId
+                ? x.timeEntryId === e.timeEntryId
+                : x.timeEntryId === null && x.jobId === e.jobId),
+          );
+          if (!duplicate)
+            store.xeroExports.push({ ...e, organisationId: orgId });
+        }
       },
     },
 

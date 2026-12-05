@@ -29,6 +29,8 @@ import type {
   RunningTimer,
   TimeEntry,
   TimeEntryId,
+  XeroConnection,
+  XeroExport,
 } from "@/types/domain";
 
 /** The fields a person can set on a client. The rest are managed by the system. */
@@ -241,6 +243,25 @@ export interface ReceiptFileStore {
   urls(paths: readonly string[]): Promise<Map<string, string>>;
 }
 
+/**
+ * The Xero connection, with its access keys. Only server code reads it,
+ * and only after checking the caller may use Xero.
+ */
+export interface XeroConnectionStore {
+  get(orgId: OrganisationId): Promise<XeroConnection | null>;
+  /** Creates or replaces the organisation's connection. */
+  save(connection: XeroConnection): Promise<void>;
+  remove(orgId: OrganisationId): Promise<void>;
+}
+
+export interface XeroExportRepository {
+  listForJob(orgId: OrganisationId, jobId: JobId): Promise<XeroExport[]>;
+  record(
+    orgId: OrganisationId,
+    exports: readonly Omit<XeroExport, "organisationId">[],
+  ): Promise<void>;
+}
+
 /** The business settings a person can change. */
 export type OrganisationSettingsInput = Pick<
   Organisation,
@@ -301,4 +322,6 @@ export interface Repositories {
   mileage: MileageRepository;
   receipts: ReceiptRepository;
   receiptFiles: ReceiptFileStore;
+  xeroConnections: XeroConnectionStore;
+  xeroExports: XeroExportRepository;
 }

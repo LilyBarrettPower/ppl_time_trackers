@@ -26,6 +26,8 @@ import type {
   RunningTimer,
   TimeEntry,
   TimeEntryId,
+  XeroConnection,
+  XeroExport,
 } from "@/types/domain";
 import type {
   ClientInput,
@@ -161,6 +163,27 @@ export interface ReceiptRow {
   updated_at: string;
 }
 
+export interface XeroConnectionRow {
+  organisation_id: string;
+  tenant_id: string;
+  tenant_name: string;
+  connection_id: string;
+  access_token: string;
+  refresh_token: string;
+  access_token_expires_at: string;
+  connected_by: string;
+  connected_at: string;
+}
+
+export interface XeroExportRow {
+  organisation_id: string;
+  job_id: string;
+  time_entry_id: string | null;
+  invoice_id: string;
+  invoice_number: string | null;
+  sent_at: string;
+}
+
 /** Postgres returns "2026-11-17T02:15:00+00:00"; the app uses "…Z" ISO strings. */
 const iso = (timestamp: string) => new Date(timestamp).toISOString();
 
@@ -286,6 +309,27 @@ export const toReceipt = (r: ReceiptRow): Receipt => ({
   updatedAt: iso(r.updated_at),
 });
 
+export const toXeroConnection = (r: XeroConnectionRow): XeroConnection => ({
+  organisationId: r.organisation_id as OrganisationId,
+  tenantId: r.tenant_id,
+  tenantName: r.tenant_name,
+  connectionId: r.connection_id,
+  accessToken: r.access_token,
+  refreshToken: r.refresh_token,
+  accessTokenExpiresAt: iso(r.access_token_expires_at),
+  connectedBy: r.connected_by as MemberId,
+  connectedAt: iso(r.connected_at),
+});
+
+export const toXeroExport = (r: XeroExportRow): XeroExport => ({
+  organisationId: r.organisation_id as OrganisationId,
+  jobId: r.job_id as JobId,
+  timeEntryId: r.time_entry_id as TimeEntryId | null,
+  invoiceId: r.invoice_id,
+  invoiceNumber: r.invoice_number,
+  sentAt: iso(r.sent_at),
+});
+
 // ─── Domain input → row ─────────────────────────────────────────────────────
 // Only the columns a person may set. IDs, organisation and timestamps are
 // added by the repository or the database.
@@ -367,4 +411,16 @@ export const fromReceiptInput = (i: ReceiptInput) => ({
   status: i.status,
   image_path: i.imagePath,
   thumb_path: i.thumbPath,
+});
+
+export const fromXeroConnection = (c: XeroConnection) => ({
+  organisation_id: c.organisationId,
+  tenant_id: c.tenantId,
+  tenant_name: c.tenantName,
+  connection_id: c.connectionId,
+  access_token: c.accessToken,
+  refresh_token: c.refreshToken,
+  access_token_expires_at: c.accessTokenExpiresAt,
+  connected_by: c.connectedBy,
+  connected_at: c.connectedAt,
 });

@@ -243,3 +243,37 @@ export interface Receipt {
   createdAt: ISODateTime;
   updatedAt: ISODateTime;
 }
+
+/**
+ * The business's link to its Xero organisation. Holds the Xero access
+ * keys, so it's only ever read on the server (never sent to a browser).
+ */
+export interface XeroConnection {
+  organisationId: OrganisationId;
+  /** Xero's ID for the connected organisation ("tenant"). */
+  tenantId: string;
+  tenantName: string;
+  /** Xero's ID for this connection, used to disconnect. */
+  connectionId: string;
+  accessToken: string;
+  /** Xero refresh tokens are single-use: each refresh returns a new one. */
+  refreshToken: string;
+  accessTokenExpiresAt: ISODateTime;
+  connectedBy: MemberId;
+  connectedAt: ISODateTime;
+}
+
+/**
+ * A record that something from a job went onto a Xero invoice: a time
+ * entry, or (with no entry) a fixed-price job's price. So nothing is sent
+ * twice.
+ */
+export interface XeroExport {
+  organisationId: OrganisationId;
+  jobId: JobId;
+  /** Null for a fixed-price job's price line. */
+  timeEntryId: TimeEntryId | null;
+  invoiceId: string;
+  invoiceNumber: string | null;
+  sentAt: ISODateTime;
+}

@@ -4,7 +4,7 @@ import { FilterTabs } from "@/components/ui/filter-tabs";
 export function SettingsTabs({
   active,
 }: {
-  active: "business" | "team" | "account";
+  active: "business" | "team" | "xero" | "account";
 }) {
   return (
     <div className="mb-6">
@@ -17,6 +17,7 @@ export function SettingsTabs({
             active: active === "business",
           },
           { href: "/settings/team", label: "Team", active: active === "team" },
+          { href: "/settings/xero", label: "Xero", active: active === "xero" },
           {
             href: "/settings/account",
             label: "Account",

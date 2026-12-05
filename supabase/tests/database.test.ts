@@ -523,3 +523,91 @@ describe("receipts", () => {
     ).toEqual([{ public: false, allowed_mime_types: ["image/jpeg"] }]);
   });
 });
+
+describe("xero", () => {
+  it("logged-in users can't read or write the connection (it holds Xero's keys)", async () => {
+    await asOwner(
+      `insert into public.xero_connections (organisation_id, tenant_id, connection_id, access_token, refresh_token, access_token_expires_at, connected_by)
+       values ($1, 't', 'c', 'secret-access', 'secret-refresh', now(), $1)`,
+      [orgA],
+    );
+    await expect(
+      as(ALICE, "select * from public.xero_connections"),
+    ).rejects.toThrow(/permission denied/);
+    await expect(
+      as(
+        ALICE,
+        "update public.xero_connections set refresh_token = 'x' where organisation_id = $1",
+        [orgA],
+      ),
+    ).rejects.toThrow(/permission denied/);
+    await expect(
+      as(null, "select * from public.xero_connections"),
+    ).rejects.toThrow(/permission denied/);
+  });
+
+  it("each entry, and each job's fixed price, is recorded once", async () => {
+    const JOB_A = "30000000-0000-4000-8000-000000000001";
+    const [cara] = await asOwner<{ id: string }>(
+      "select id from public.members where user_id = $1",
+      [CARA],
+    );
+    const [entry] = await as<{ id: string }>(
+      ALICE,
+      `insert into public.time_entries (organisation_id, job_id, member_id, date, duration_minutes, billing_type, rate_cents)
+       values ($1, $2, $3, '2026-12-06', 60, 'hourly', 10000) returning id`,
+      [orgA, JOB_A, cara.id],
+    );
+    const record = (timeEntryId: string | null) =>
+      as(
+        ALICE,
+        `insert into public.xero_exports (organisation_id, job_id, time_entry_id, invoice_id)
+         values ($1, $2, $3, 'inv-1')`,
+        [orgA, JOB_A, timeEntryId],
+      );
+    await record(entry.id);
+    await expect(record(entry.id)).rejects.toThrow(/duplicate key/);
+    await record(null);
+    await expect(record(null)).rejects.toThrow(/duplicate key/);
+    expect(await as(OMAR, "select * from public.xero_exports")).toEqual([]);
+  });
+
+  it("can't record another business's entry", async () => {
+    const [entry] = await asOwner<{ id: string }>(
+      `insert into public.time_entries (organisation_id, job_id, member_id, date, duration_minutes, billing_type, rate_cents)
+       select $1, '30000000-0000-4000-8000-000000000001', id, '2026-12-06', 30, 'hourly', 10000
+       from public.members where organisation_id = $1 limit 1
+       returning id`,
+      [orgA],
+    );
+    await as(
+      OMAR,
+      `insert into public.jobs (id, organisation_id, client_id, name, billing_type)
+       values ('40000000-0000-4000-8000-000000000001', $1, $2, 'Job B', 'hourly')`,
+      [orgB, CLIENT_B],
+    );
+    await expect(
+      as(
+        OMAR,
+        `insert into public.xero_exports (organisation_id, job_id, time_entry_id, invoice_id)
+         values ($1, '40000000-0000-4000-8000-000000000001', $2, 'inv-x')`,
+        [orgB, entry.id],
+      ),
+    ).rejects.toThrow(/foreign key/);
+  });
+
+  it("an entry's record goes when the entry is deleted", async () => {
+    const [entry] = await asOwner<{ id: string }>(
+      "select time_entry_id as id from public.xero_exports where time_entry_id is not null limit 1",
+    );
+    await as(ALICE, "delete from public.time_entries where id = $1", [
+      entry.id,
+    ]);
+    expect(
+      await asOwner(
+        "select * from public.xero_exports where time_entry_id = $1",
+        [entry.id],
+      ),
+    ).toEqual([]);
+  });
+});
