@@ -611,3 +611,44 @@ describe("xero", () => {
     ).toEqual([]);
   });
 });
+
+describe("job parts", () => {
+  const JOB_A = "30000000-0000-4000-8000-000000000001";
+  const addPart = (userId: string, org: string, values: string) =>
+    as(
+      userId,
+      `insert into public.job_parts (organisation_id, job_id, name, quantity, cost_cents, sell_cents, gst_rate_bps)
+       values ${values}`,
+      [org, JOB_A],
+    );
+
+  it("are private to the business, with prices defaulting to $0", async () => {
+    await addPart(CARA, orgA, "($1, $2, 'Cable', 2.5, 0, 0, 1500)");
+    const [row] = await as<{ quantity: string; cost_includes_gst: boolean }>(
+      CARA,
+      "select quantity, cost_includes_gst from public.job_parts",
+    );
+    expect(Number(row.quantity)).toBe(2.5);
+    expect(row.cost_includes_gst).toBe(false);
+    expect(await as(OMAR, "select * from public.job_parts")).toEqual([]);
+  });
+
+  it("can't be added to another business's job", async () => {
+    await expect(
+      addPart(OMAR, orgB, "($1, $2, 'Sneaky', 1, 0, 0, 1500)"),
+    ).rejects.toThrow(/foreign key/);
+  });
+
+  it("refuse impossible values", async () => {
+    for (const values of [
+      "($1, $2, '', 1, 0, 0, 1500)",
+      "($1, $2, 'Zero', 0, 0, 0, 1500)",
+      "($1, $2, 'Negative', 1, -5, 0, 1500)",
+      "($1, $2, 'Bad rate', 1, 0, 0, 20000)",
+    ]) {
+      await expect(addPart(CARA, orgA, values)).rejects.toThrow(
+        /check constraint/,
+      );
+    }
+  });
+});

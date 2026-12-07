@@ -11,6 +11,8 @@ import type {
   ClientId,
   Job,
   JobId,
+  JobPart,
+  JobPartId,
   JobStatus,
   Member,
   MemberId,
@@ -32,6 +34,7 @@ import type {
 import type {
   ClientInput,
   JobInput,
+  JobPartInput,
   MemberInput,
   MileageTripInput,
   ReceiptDetails,
@@ -184,6 +187,22 @@ export interface XeroExportRow {
   sent_at: string;
 }
 
+export interface JobPartRow {
+  id: string;
+  organisation_id: string;
+  job_id: string;
+  name: string;
+  /** numeric, so it can arrive as a string. */
+  quantity: number | string;
+  cost_cents: number;
+  cost_includes_gst: boolean;
+  sell_cents: number;
+  sell_includes_gst: boolean;
+  gst_rate_bps: number;
+  created_at: string;
+  updated_at: string;
+}
+
 /** Postgres returns "2026-11-17T02:15:00+00:00"; the app uses "…Z" ISO strings. */
 const iso = (timestamp: string) => new Date(timestamp).toISOString();
 
@@ -330,6 +349,21 @@ export const toXeroExport = (r: XeroExportRow): XeroExport => ({
   sentAt: iso(r.sent_at),
 });
 
+export const toJobPart = (r: JobPartRow): JobPart => ({
+  id: r.id as JobPartId,
+  organisationId: r.organisation_id as OrganisationId,
+  jobId: r.job_id as JobId,
+  name: r.name,
+  quantity: Number(r.quantity),
+  costCents: r.cost_cents,
+  costIncludesGst: r.cost_includes_gst,
+  sellCents: r.sell_cents,
+  sellIncludesGst: r.sell_includes_gst,
+  gstRateBps: r.gst_rate_bps,
+  createdAt: iso(r.created_at),
+  updatedAt: iso(r.updated_at),
+});
+
 // ─── Domain input → row ─────────────────────────────────────────────────────
 // Only the columns a person may set. IDs, organisation and timestamps are
 // added by the repository or the database.
@@ -423,4 +457,14 @@ export const fromXeroConnection = (c: XeroConnection) => ({
   access_token_expires_at: c.accessTokenExpiresAt,
   connected_by: c.connectedBy,
   connected_at: c.connectedAt,
+});
+
+export const fromJobPartInput = (i: JobPartInput) => ({
+  name: i.name,
+  quantity: i.quantity,
+  cost_cents: i.costCents,
+  cost_includes_gst: i.costIncludesGst,
+  sell_cents: i.sellCents,
+  sell_includes_gst: i.sellIncludesGst,
+  gst_rate_bps: i.gstRateBps,
 });

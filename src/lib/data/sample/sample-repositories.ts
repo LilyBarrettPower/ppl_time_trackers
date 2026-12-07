@@ -12,6 +12,8 @@ import type {
   ClientId,
   Job,
   JobId,
+  JobPart,
+  JobPartId,
   Member,
   MemberId,
   MileageTrip,
@@ -71,6 +73,9 @@ export function createSampleRepositories(
 
   const findJob = (orgId: OrganisationId, id: JobId) =>
     store.jobs.find((j) => j.id === id && j.organisationId === orgId);
+
+  const findPart = (orgId: OrganisationId, id: JobPartId) =>
+    store.jobParts.find((p) => p.id === id && p.organisationId === orgId);
 
   const findEntry = (orgId: OrganisationId, id: TimeEntryId) =>
     store.timeEntries.find((e) => e.id === id && e.organisationId === orgId);
@@ -227,6 +232,52 @@ export function createSampleRepositories(
         if (!job) return null;
         Object.assign(job, input, { updatedAt: now().toISOString() });
         return copy(job);
+      },
+    },
+
+    jobParts: {
+      async list(orgId, jobId) {
+        await beforeRead();
+        return copy(
+          store.jobParts
+            .filter((p) => p.organisationId === orgId && p.jobId === jobId)
+            .sort((a, b) => a.createdAt.localeCompare(b.createdAt)),
+        );
+      },
+
+      async get(orgId, id) {
+        await beforeRead();
+        const part = findPart(orgId, id);
+        return part ? copy(part) : null;
+      },
+
+      async create(orgId, jobId, input) {
+        const timestamp = now().toISOString();
+        const part: JobPart = {
+          ...input,
+          id: newId() as JobPartId,
+          organisationId: orgId,
+          jobId,
+          createdAt: timestamp,
+          updatedAt: timestamp,
+        };
+        store.jobParts.push(part);
+        return copy(part);
+      },
+
+      async update(orgId, id, input) {
+        const part = findPart(orgId, id);
+        if (!part) return null;
+        Object.assign(part, input, { updatedAt: now().toISOString() });
+        return copy(part);
+      },
+
+      async delete(orgId, id) {
+        const before = store.jobParts.length;
+        store.jobParts = store.jobParts.filter(
+          (p) => !(p.id === id && p.organisationId === orgId),
+        );
+        return store.jobParts.length < before;
       },
     },
 

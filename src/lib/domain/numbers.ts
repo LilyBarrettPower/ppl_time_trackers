@@ -43,3 +43,17 @@ export function parseHoursPerDay(input: string): number | null {
   }
   return hundredths / 100;
 }
+
+/** Largest quantity we accept on a part. Catches typos like extra zeros. */
+const MAX_QUANTITY_HUNDREDTHS = 100_000_00;
+
+/**
+ * A quantity typed by a person: "3" → 3, "2.5" → 2.5. More than zero, at
+ * most two decimal places.
+ */
+export function parseQuantity(input: string): number | null {
+  const hundredths = parseHundredths(input);
+  if (hundredths === null || hundredths <= 0) return null;
+  if (hundredths > MAX_QUANTITY_HUNDREDTHS) return null;
+  return hundredths / 100;
+}

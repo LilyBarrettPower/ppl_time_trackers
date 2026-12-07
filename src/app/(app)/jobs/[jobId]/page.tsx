@@ -14,6 +14,7 @@ import { BillingTypeBadge } from "@/components/jobs/billing-type-badge";
 import { ExportJobPdfButton } from "@/components/jobs/export-job-pdf-button";
 import { SendToXeroButton } from "@/components/jobs/send-to-xero";
 import { JobBudget } from "@/components/jobs/job-budget";
+import { JobParts } from "@/components/jobs/job-parts";
 import { JobRate } from "@/components/jobs/job-rate";
 import { JobStatusBadge } from "@/components/jobs/job-status-badge";
 import { BackLink } from "@/components/layout/back-link";
@@ -73,6 +74,7 @@ export default async function JobPage({ params }: PageProps<"/jobs/[jobId]">) {
       repo.timers.get(orgId, member.id),
       repo.mileage.listTrips(orgId, { jobId: job.id }),
     ]);
+  const parts = await repo.jobParts.list(orgId, job.id);
   if (!organisation || !client) throw new Error("Job data is incomplete");
 
   // Xero: only owners and admins can send, once Xero is connected.
@@ -255,6 +257,13 @@ export default async function JobPage({ params }: PageProps<"/jobs/[jobId]">) {
               </ul>
             )}
           </Card>
+
+          <JobParts
+            jobId={job.id}
+            parts={parts}
+            currency={client.currency}
+            gstRegistered={organisation.gstRegistered}
+          />
 
           {job.description && (
             <Card>

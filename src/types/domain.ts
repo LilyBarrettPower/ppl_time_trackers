@@ -277,3 +277,29 @@ export interface XeroExport {
   invoiceNumber: string | null;
   sentAt: ISODateTime;
 }
+
+export type JobPartId = Brand<string, "JobPartId">;
+
+/**
+ * A part (or material) used on a job, with what it cost and what it's
+ * sold for. Prices are kept as typed, incl. or excl. GST, with the GST
+ * rate at the time, so they never change if the rate does.
+ */
+export interface JobPart {
+  id: JobPartId;
+  organisationId: OrganisationId;
+  jobId: JobId;
+  name: string;
+  /** Can be fractional, e.g. 2.5 metres. */
+  quantity: number;
+  /** Per unit, as typed. 0 if not filled in. */
+  costCents: Cents;
+  costIncludesGst: boolean;
+  /** Per unit, as typed. 0 if not filled in. */
+  sellCents: Cents;
+  sellIncludesGst: boolean;
+  /** The GST rate when the prices were entered (for taking GST out). */
+  gstRateBps: BasisPoints;
+  createdAt: ISODateTime;
+  updatedAt: ISODateTime;
+}

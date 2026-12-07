@@ -15,6 +15,8 @@ import type {
   ISODate,
   Job,
   JobId,
+  JobPart,
+  JobPartId,
   Member,
   MemberId,
   MileageTrip,
@@ -36,6 +38,7 @@ export interface SampleDataset {
   members: Member[];
   clients: Client[];
   jobs: Job[];
+  jobParts: JobPart[];
   timeEntries: TimeEntry[];
   /** Running timers (none to begin with). */
   timers: RunningTimer[];
@@ -306,11 +309,44 @@ const mileageTrips: MileageTrip[] = [
   trip("trip_03", "2026-11-11", 52_871, 52_957, "job_fitout", "Supplier meetings"),
 ];
 
+// ─── Job parts ──────────────────────────────────────────────────────────────
+
+function part(
+  id: string,
+  jobId: string,
+  name: string,
+  quantity: number,
+  cost: { cents: Cents; incl: boolean },
+  sell: { cents: Cents; incl: boolean },
+): JobPart {
+  return {
+    id: id as JobPartId,
+    organisationId: ORG_ID,
+    jobId: jobId as JobId,
+    name,
+    quantity,
+    costCents: cost.cents,
+    costIncludesGst: cost.incl,
+    sellCents: sell.cents,
+    sellIncludesGst: sell.incl,
+    gstRateBps: 1500,
+    createdAt: CREATED,
+    updatedAt: CREATED,
+  };
+}
+
+// prettier-ignore
+const jobParts: JobPart[] = [
+  part("part_01", "job_fitout", "Office chairs", 6, { cents: 28750, incl: true }, { cents: 32000, incl: false }),
+  part("part_02", "job_fitout", "Cable trays (per metre)", 12.5, { cents: 1840, incl: false }, { cents: 2600, incl: false }),
+];
+
 const dataset: SampleDataset = {
   organisation,
   members,
   clients,
   jobs,
+  jobParts,
   timeEntries,
   timers: [],
   mileageTrips,

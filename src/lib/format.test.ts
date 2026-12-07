@@ -7,6 +7,7 @@ import {
   formatHours,
   formatKm,
   formatMoney,
+  formatPercentBps,
   formatRate,
 } from "./format";
 
@@ -81,5 +82,14 @@ describe("formatDateTime", () => {
     const text = formatDateTime("2026-11-23T19:15:00Z", "Pacific/Auckland");
     expect(text).toContain("24");
     expect(text).toMatch(/8:15/);
+  });
+});
+
+describe("formatPercentBps", () => {
+  it("shows a percentage to one decimal place", () => {
+    expect(formatPercentBps(3250)).toBe("32.5%");
+    expect(formatPercentBps(3333)).toBe("33.3%");
+    expect(formatPercentBps(-2500)).toBe("-25%");
+    expect(formatPercentBps(0)).toBe("0%");
   });
 });

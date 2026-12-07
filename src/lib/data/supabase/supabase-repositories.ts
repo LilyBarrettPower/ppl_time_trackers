@@ -17,6 +17,8 @@ import {
   toClient,
   toJob,
   toMember,
+  toJobPart,
+  fromJobPartInput,
   toMileageTrip,
   toOpenTrip,
   toReceipt,
@@ -31,6 +33,7 @@ import {
   toTimeEntry,
   type ClientRow,
   type JobRow,
+  type JobPartRow,
   type MemberRow,
   type MileageTripRow,
   type OpenTripRow,
@@ -319,6 +322,83 @@ export function createSupabaseRepositories(
             .maybeSingle<JobRow>(),
         );
         return row ? toJob(row) : null;
+      },
+    },
+
+    jobParts: {
+      async list(orgId, jobId) {
+        const client = await db();
+        const rows = await fetchAll<JobPartRow>((start, end) =>
+          client
+            .from("job_parts")
+            .select("*")
+            .eq("organisation_id", orgId)
+            .eq("job_id", jobId)
+            .order("created_at")
+            .order("id")
+            .range(start, end),
+        );
+        return rows.map(toJobPart);
+      },
+
+      async get(orgId, id) {
+        const row = check(
+          await (
+            await db()
+          )
+            .from("job_parts")
+            .select("*")
+            .eq("organisation_id", orgId)
+            .eq("id", id)
+            .maybeSingle<JobPartRow>(),
+        );
+        return row ? toJobPart(row) : null;
+      },
+
+      async create(orgId, jobId, input) {
+        const row = one(
+          await (
+            await db()
+          )
+            .from("job_parts")
+            .insert({
+              ...fromJobPartInput(input),
+              organisation_id: orgId,
+              job_id: jobId,
+            })
+            .select()
+            .single<JobPartRow>(),
+        );
+        return toJobPart(row);
+      },
+
+      async update(orgId, id, input) {
+        const row = check(
+          await (
+            await db()
+          )
+            .from("job_parts")
+            .update(fromJobPartInput(input))
+            .eq("organisation_id", orgId)
+            .eq("id", id)
+            .select()
+            .maybeSingle<JobPartRow>(),
+        );
+        return row ? toJobPart(row) : null;
+      },
+
+      async delete(orgId, id) {
+        const rows = check(
+          await (
+            await db()
+          )
+            .from("job_parts")
+            .delete()
+            .eq("organisation_id", orgId)
+            .eq("id", id)
+            .select("id"),
+        );
+        return (rows ?? []).length > 0;
       },
     },
 

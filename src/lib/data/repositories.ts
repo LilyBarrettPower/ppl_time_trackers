@@ -14,6 +14,8 @@ import type {
   ClientId,
   Job,
   JobId,
+  JobPart,
+  JobPartId,
   ISODate,
   JobStatus,
   Member,
@@ -262,6 +264,30 @@ export interface XeroExportRepository {
   ): Promise<void>;
 }
 
+/** Everything stored on a part except system fields. */
+export type JobPartInput = Omit<
+  JobPart,
+  "id" | "organisationId" | "jobId" | "createdAt" | "updatedAt"
+>;
+
+export interface JobPartRepository {
+  /** Oldest first (the order they were added). */
+  list(orgId: OrganisationId, jobId: JobId): Promise<JobPart[]>;
+  get(orgId: OrganisationId, id: JobPartId): Promise<JobPart | null>;
+  create(
+    orgId: OrganisationId,
+    jobId: JobId,
+    input: JobPartInput,
+  ): Promise<JobPart>;
+  update(
+    orgId: OrganisationId,
+    id: JobPartId,
+    input: JobPartInput,
+  ): Promise<JobPart | null>;
+  /** Returns false if there was nothing to delete. */
+  delete(orgId: OrganisationId, id: JobPartId): Promise<boolean>;
+}
+
 /** The business settings a person can change. */
 export type OrganisationSettingsInput = Pick<
   Organisation,
@@ -317,6 +343,7 @@ export interface Repositories {
   members: MemberRepository;
   clients: ClientRepository;
   jobs: JobRepository;
+  jobParts: JobPartRepository;
   timeEntries: TimeEntryRepository;
   timers: TimerRepository;
   mileage: MileageRepository;

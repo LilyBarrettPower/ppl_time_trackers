@@ -105,3 +105,8 @@ export function formatDateTime(iso: string, timeZone: string): string {
     timeZone,
   }).format(new Date(iso));
 }
+
+/** 3250 basis points → "32.5%"; -2500 → "-25%". */
+export function formatPercentBps(bps: number): string {
+  return `${decimal.format(Math.round(bps / 10) / 10)}%`;
+}
