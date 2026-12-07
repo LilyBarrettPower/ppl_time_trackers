@@ -1,11 +1,12 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import type { MemberId, TimeEntry } from "@/types/domain";
+import type { JobPart, MemberId, TimeEntry } from "@/types/domain";
 import { renderJobTimesheet } from "./job-timesheet";
 import {
   timesheetFilename,
   timesheetTotals,
   toTimesheetEntries,
+  toTimesheetParts,
 } from "./timesheet-data";
 
 const entry = (over: Partial<TimeEntry>): TimeEntry =>
@@ -107,6 +108,9 @@ describe("renderJobTimesheet", () => {
         clientName: "Māori Arts Trust",
         jobName: "Website",
         exportedOn: "2026-11-23",
+        parts: [],
+        currency: "NZD",
+        pricesExclGst: true,
         entries: toTimesheetEntries(
           Array.from({ length: 80 }, () =>
             entry({ description: "Long description. ".repeat(20) }),
@@ -118,6 +122,62 @@ describe("renderJobTimesheet", () => {
     );
     expect(doc.getNumberOfPages()).toBeGreaterThan(3);
     const bytes = new Uint8Array(doc.output("arraybuffer"));
+    expect(new TextDecoder().decode(bytes.slice(0, 5))).toBe("%PDF-");
+  });
+});
+
+const part = (over: Partial<JobPart>): JobPart =>
+  ({
+    name: "Office chairs",
+    quantity: 6,
+    costCents: 28750,
+    costIncludesGst: true,
+    sellCents: 32000,
+    sellIncludesGst: false,
+    gstRateBps: 1500,
+    ...over,
+  }) as JobPart;
+
+describe("parts in the PDF", () => {
+  it("carries each part's totals and margin, excl. GST", () => {
+    expect(toTimesheetParts([part({})])).toEqual([
+      {
+        name: "Office chairs",
+        quantity: 6,
+        costCents: 150000,
+        sellCents: 192000,
+        profitCents: 42000,
+        marginBps: 2188,
+      },
+    ]);
+  });
+
+  it("draws a PDF with parts, with or without time", () => {
+    const font = (name: string) =>
+      readFileSync(`public/fonts/${name}.ttf`, "base64");
+    const fonts = {
+      regular: font("Geist-Regular"),
+      semiBold: font("Geist-SemiBold"),
+    };
+    const base = {
+      organisationName: "Power Ltd",
+      clientName: "Southern Building Co",
+      jobName: "Fit-out",
+      exportedOn: "2026-12-07",
+      currency: "NZD",
+      pricesExclGst: true,
+      parts: toTimesheetParts([
+        part({}),
+        part({ name: "Screws", costCents: 0, sellCents: 0 }),
+      ]),
+    };
+    const partsOnly = renderJobTimesheet({ ...base, entries: [] }, fonts);
+    expect(partsOnly.getNumberOfPages()).toBe(1);
+    const both = renderJobTimesheet(
+      { ...base, entries: toTimesheetEntries([entry({})], names) },
+      fonts,
+    );
+    const bytes = new Uint8Array(both.output("arraybuffer"));
     expect(new TextDecoder().decode(bytes.slice(0, 5))).toBe("%PDF-");
   });
 });

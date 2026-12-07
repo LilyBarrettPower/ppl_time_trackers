@@ -2,7 +2,14 @@
  * What goes into a job's timesheet PDF. Kept apart from the drawing code so
  * pages can use it without loading the PDF library.
  */
-import type { ISODate, Minutes, TimeEntry } from "@/types/domain";
+import { partFigures, type PartFigures } from "@/lib/domain/parts";
+import type {
+  CurrencyCode,
+  ISODate,
+  JobPart,
+  Minutes,
+  TimeEntry,
+} from "@/types/domain";
 
 export type TimesheetEntry = Pick<
   TimeEntry,
@@ -22,6 +29,22 @@ export interface JobTimesheet {
   exportedOn: ISODate;
   /** Oldest first. */
   entries: TimesheetEntry[];
+  /** In the order they were added. */
+  parts: TimesheetPart[];
+  currency: CurrencyCode;
+  /** Whether part prices are shown excl. GST (GST-registered businesses). */
+  pricesExclGst: boolean;
+}
+
+/** A part's name and quantity, with its totals (excl. GST) and margin. */
+export type TimesheetPart = Pick<JobPart, "name" | "quantity"> & PartFigures;
+
+export function toTimesheetParts(parts: readonly JobPart[]): TimesheetPart[] {
+  return parts.map((p) => ({
+    name: p.name,
+    quantity: p.quantity,
+    ...partFigures(p),
+  }));
 }
 
 /** Time entries → timesheet rows, oldest first. */

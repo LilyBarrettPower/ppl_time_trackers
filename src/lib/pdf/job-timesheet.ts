@@ -8,7 +8,13 @@
  */
 import { jsPDF } from "jspdf";
 import { autoTable } from "jspdf-autotable";
-import { formatDate, formatDuration } from "@/lib/format";
+import { totalParts } from "@/lib/domain/parts";
+import {
+  formatDate,
+  formatDuration,
+  formatMoney,
+  formatPercentBps,
+} from "@/lib/format";
 import { timesheetTotals, type JobTimesheet } from "./timesheet-data";
 
 /** Geist (regular and semi-bold), base64-encoded. See public/fonts. */
@@ -75,15 +81,13 @@ export function renderJobTimesheet(
     );
   }
 
-  // ─── Entries ───
-  const totals = timesheetTotals(entries);
-  autoTable(doc, {
-    startY: y + 3,
+  // The look shared by both tables.
+  const tableStyle = {
     margin: { left: MARGIN, right: MARGIN, top: MARGIN, bottom: MARGIN + 5 },
-    theme: "plain",
+    theme: "plain" as const,
     // A long description moves to the next page whole where it fits.
-    rowPageBreak: "avoid",
-    showFoot: "lastPage",
+    rowPageBreak: "avoid" as const,
+    showFoot: "lastPage" as const,
     styles: {
       font: FONT,
       fontSize: 9,
@@ -91,41 +95,133 @@ export function renderJobTimesheet(
       cellPadding: { top: 2, bottom: 2, left: 1.5, right: 1.5 },
       lineColor: LINE,
       lineWidth: { bottom: 0.2 },
-      valign: "top",
+      valign: "top" as const,
     },
-    headStyles: { fontStyle: "bold", textColor: MUTED },
-    footStyles: { fontStyle: "bold", lineWidth: 0 },
-    columnStyles: {
-      0: { cellWidth: 34 },
-      1: { cellWidth: 25 },
-      2: { cellWidth: 30 },
-      4: { cellWidth: 22, halign: "right" },
-    },
-    head: [
-      [
-        "Date",
-        "Time",
-        "Person",
-        "Description",
-        { content: "Duration", styles: { halign: "right" } },
+    headStyles: { fontStyle: "bold" as const, textColor: MUTED },
+    footStyles: { fontStyle: "bold" as const, lineWidth: 0 },
+  };
+  /** Where the last table ended, so the next section starts below it. */
+  const afterTable = () =>
+    (doc as unknown as { lastAutoTable?: { finalY: number } }).lastAutoTable
+      ?.finalY ?? y;
+  /** A section heading, on a new page if there's no room left for it. */
+  function section(title: string) {
+    if (y > pageHeight - 50) {
+      doc.addPage();
+      y = MARGIN + 3;
+    }
+    y += 6;
+    write(title, 12, "bold", TEXT);
+  }
+
+  // ─── Time ───
+  if (entries.length > 0) {
+    if (timesheet.parts.length > 0) section("Time");
+    const totals = timesheetTotals(entries);
+    autoTable(doc, {
+      ...tableStyle,
+      startY: y + 1,
+      columnStyles: {
+        0: { cellWidth: 34 },
+        1: { cellWidth: 25 },
+        2: { cellWidth: 30 },
+        4: { cellWidth: 22, halign: "right" },
+      },
+      head: [
+        [
+          "Date",
+          "Time",
+          "Person",
+          "Description",
+          { content: "Duration", styles: { halign: "right" } },
+        ],
       ],
-    ],
-    body: entries.map((entry) => [
-      formatDate(entry.date),
-      entry.startTime && entry.endTime
-        ? `${entry.startTime}–${entry.endTime}`
-        : "",
-      entry.memberName,
-      [entry.description, entry.billable ? "" : "(Non-billable)"]
-        .filter(Boolean)
-        .join("\n"),
-      formatDuration(entry.durationMinutes),
-    ]),
-    foot: totals.map(({ label, minutes }) => [
-      { content: label, colSpan: 4, styles: { halign: "right" } },
-      { content: formatDuration(minutes), styles: { halign: "right" } },
-    ]),
-  });
+      body: entries.map((entry) => [
+        formatDate(entry.date),
+        entry.startTime && entry.endTime
+          ? `${entry.startTime}–${entry.endTime}`
+          : "",
+        entry.memberName,
+        [entry.description, entry.billable ? "" : "(Non-billable)"]
+          .filter(Boolean)
+          .join("\n"),
+        formatDuration(entry.durationMinutes),
+      ]),
+      foot: totals.map(({ label, minutes }) => [
+        { content: label, colSpan: 4, styles: { halign: "right" } },
+        { content: formatDuration(minutes), styles: { halign: "right" } },
+      ]),
+    });
+    y = afterTable() + 4;
+  }
+
+  // ─── Parts ───
+  if (timesheet.parts.length > 0) {
+    section("Parts");
+    const money = (cents: number) => formatMoney(cents, timesheet.currency);
+    const margin = (bps: number | null) =>
+      bps === null ? "—" : formatPercentBps(bps);
+    const right = { halign: "right" as const };
+    const total = totalParts(
+      timesheet.parts.map((p) => ({
+        // Already totals excl. GST: add them up as one of each.
+        quantity: 1,
+        costCents: p.costCents,
+        costIncludesGst: false,
+        sellCents: p.sellCents,
+        sellIncludesGst: false,
+        gstRateBps: 0,
+      })),
+    );
+    autoTable(doc, {
+      ...tableStyle,
+      startY: y + 1,
+      columnStyles: {
+        1: { cellWidth: 16, halign: "right" },
+        2: { cellWidth: 26, halign: "right" },
+        3: { cellWidth: 26, halign: "right" },
+        4: { cellWidth: 26, halign: "right" },
+        5: { cellWidth: 20, halign: "right" },
+      },
+      head: [
+        [
+          "Part",
+          { content: "Qty", styles: right },
+          { content: "Cost", styles: right },
+          { content: "Sell", styles: right },
+          { content: "Profit", styles: right },
+          { content: "Margin", styles: right },
+        ],
+      ],
+      body: timesheet.parts.map((p) => [
+        p.name,
+        String(p.quantity),
+        money(p.costCents),
+        money(p.sellCents),
+        money(p.profitCents),
+        margin(p.marginBps),
+      ]),
+      foot: [
+        [
+          "Total",
+          "",
+          { content: money(total.costCents), styles: right },
+          { content: money(total.sellCents), styles: right },
+          { content: money(total.profitCents), styles: right },
+          { content: margin(total.marginBps), styles: right },
+        ],
+      ],
+    });
+    y = afterTable() + 4;
+    doc.setFont(FONT, "normal").setFontSize(8).setTextColor(MUTED);
+    doc.text(
+      timesheet.pricesExclGst
+        ? "Cost and sell are totals for the quantity, excl. GST."
+        : "Cost and sell are totals for the quantity.",
+      MARGIN,
+      y,
+    );
+  }
 
   // ─── Footer: needs the total page count, so it's added last ───
   const pages = doc.getNumberOfPages();

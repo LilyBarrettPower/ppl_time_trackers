@@ -41,7 +41,7 @@ import {
   formatKm,
   formatMoney,
 } from "@/lib/format";
-import { toTimesheetEntries } from "@/lib/pdf/timesheet-data";
+import { toTimesheetEntries, toTimesheetParts } from "@/lib/pdf/timesheet-data";
 import { canManage } from "@/lib/domain/team";
 import { getCurrentMember } from "@/lib/session/current-member";
 import { isEmptyPlan, planSend } from "@/lib/xero/send";
@@ -213,7 +213,7 @@ export default async function JobPage({ params }: PageProps<"/jobs/[jobId]">) {
               title="Time entries"
               description={`${entries.length} ${entries.length === 1 ? "entry" : "entries"}`}
               action={
-                (entries.length > 0 || canSendToXero) && (
+                (entries.length > 0 || parts.length > 0 || canSendToXero) && (
                   <div className="flex shrink-0 flex-wrap justify-end gap-2">
                     {canSendToXero && (
                       <SendToXeroButton
@@ -223,7 +223,7 @@ export default async function JobPage({ params }: PageProps<"/jobs/[jobId]">) {
                         )}
                       />
                     )}
-                    {entries.length > 0 && (
+                    {(entries.length > 0 || parts.length > 0) && (
                       <ExportJobPdfButton
                         timesheet={{
                           organisationName: organisation.name,
@@ -231,6 +231,9 @@ export default async function JobPage({ params }: PageProps<"/jobs/[jobId]">) {
                           jobName: job.name,
                           exportedOn: todayIn(organisation.timezone),
                           entries: toTimesheetEntries(entries, memberName),
+                          parts: toTimesheetParts(parts),
+                          currency: client.currency,
+                          pricesExclGst: organisation.gstRegistered,
                         }}
                       />
                     )}
